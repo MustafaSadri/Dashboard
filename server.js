@@ -256,10 +256,14 @@ app.get('/logout', (req, res) => {
 // ── Warehouse (barcode tracking) login ────────────────────
 // Separate entry point for warehouse managers; same accounts table and
 // session as the main login. Admin may sign in here too (for setup/testing).
-// Partner sees and can do everything Admin can, except Manage Users and the
-// managers' (employee) commission — those stay Admin-only via requireAdmin.
+// Partner sees and can do everything Admin can, except Manage Users, the
+// managers' (employee) commission (requireAdmin) and Tally (admin-only checks).
 const FULL_ACCESS_ROLES = ['admin', 'partner'];
 const hasFullAccess = role => FULL_ACCESS_ROLES.includes(role);
+// Partner logins that must not see the Babylon commission page.
+const COMMISSION_HIDDEN_USERS = ['alex'];
+const canViewCommission = session => hasFullAccess(session.role)
+  && !COMMISSION_HIDDEN_USERS.includes(String(session.username || '').toLowerCase());
 const WAREHOUSE_ROLES = ['warehouse', ...FULL_ACCESS_ROLES];
 app.get('/warehouse/login', (req, res) => {
   if (req.session.loggedIn && WAREHOUSE_ROLES.includes(req.session.role)) return res.redirect('/warehouse');
@@ -312,9 +316,10 @@ app.use((req, res, next) => {
 // ── Format helpers available in all EJS templates ────────
 app.use((req, res, next) => {
   res.locals.active       = '';
-  res.locals.canViewTally = hasFullAccess(req.session.role);
+  res.locals.canViewTally = req.session.role === 'admin';
   res.locals.isAdmin      = req.session.role === 'admin';
   res.locals.hasFullAccess = hasFullAccess(req.session.role);
+  res.locals.canViewCommission = canViewCommission(req.session);
   res.locals.canUseChat   = req.session.role === 'admin' || req.session.role === 'partner';
   res.locals.canViewOutstandings = ['admin', 'partner', 'associate'].includes(req.session.role);
   res.locals.canViewContainerStock = ['admin', 'partner'].includes(req.session.role);
@@ -348,6 +353,12 @@ app.use((req, res, next) => {
 // non-admin could otherwise hit these URLs directly.
 function requireAdmin(req, res, next) {
   if (req.session.role !== 'admin') return res.status(403).send('Access denied');
+  next();
+}
+function requireCommission(req, res, next) {
+  if (!canViewCommission(req.session)) {
+    return req.path.startsWith('/api/') ? res.status(403).json({ ok: false, error: 'Access denied' }) : res.status(403).send('Access denied');
+  }
   next();
 }
 function requireAdminOrPartner(req, res, next) {
@@ -419,7 +430,7 @@ app.post('/admin/users/:id/delete', requireAdmin, async (req, res) => {
 // Babylon (partner) for now; a salesman-manager commission comes later as
 // its own tab. See db/commission.js.
 const commission = require('./db/commission');
-app.get('/admin/commission', requireAdminOrPartner, async (req, res) => {
+app.get('/admin/commission', requireCommission, async (req, res) => {
   try {
     const c = await common();
     const now = new Date();
@@ -464,7 +475,7 @@ app.get('/admin/commission/staff/:key', requireAdmin, async (req, res) => {
     res.render('commission-staff', { ...c, active: 'admin-commission', report, months, staff: commission.STAFF });
   } catch (e) { res.status(500).render('error', { message: e.message }); }
 });
-app.get('/api/admin/commission/sales', requireAdminOrPartner, async (req, res) => {
+app.get('/api/admin/commission/sales', requireCommission, async (req, res) => {
   try {
     if (!commission.isMonth(req.query.month) || !req.query.model) return res.status(400).json({ ok: false, error: 'month and model are required' });
     res.json({ ok: true, rows: await commission.getShippedSales(req.query.month, String(req.query.model)) });
@@ -3246,7 +3257,7 @@ async function buildChatContext() {
     // Tally is Admin-only everywhere else in the app, so it must stay out of
     // the chat context for Partner too, not just out of the Tally tools.
     // cached() keys by role, so each role gets its own context.
-    const isAdminCtx = hasFullAccess(getRole());
+    const isAdminCtx = getRole() === 'admin';
     const db = isAdminCtx ? await getMongoDb().catch(() => null) : null;
     const [demandsR, stockR, profProdR, profCustR, ordersR, stateMapR,
            tallyLedR, tallyVouchR, tallyStockR, tallyMonthR] = await Promise.allSettled([
@@ -4331,7 +4342,7 @@ app.post('/api/chat', async (req, res) => {
     // Non-admin roles never see Tally (or the tool that cross-references it) —
     // built per-request rather than using the shared CHAT_TOOLS constant
     // directly, so this can't be forgotten at some other call site later.
-    const activeTools = hasFullAccess(req.session.role)
+    const activeTools = req.session.role === 'admin'
       ? CHAT_TOOLS
       : CHAT_TOOLS.filter(t => t.name !== 'query_tally' && t.name !== 'compare_sources' && t.name !== 'run_tally_query');
 
@@ -4365,7 +4376,7 @@ app.post('/api/chat', async (req, res) => {
         // Tell client which data is being fetched
         sse({ type: 'status', text: getToolStatusText(toolUses) });
 
-        const tallyBlocked = !hasFullAccess(req.session.role);
+        const tallyBlocked = req.session.role !== 'admin';
         const toolResults_raw = await Promise.all(toolUses.map(t => {
           if (t.name === 'web_search')       return webSearch(t.input.query);
           if (t.name === 'query_moysklad')   return toolQueryMoysklad(t.input);
@@ -4471,7 +4482,7 @@ async function fetchLiveTallyData() {
 }
 
 app.get('/tally', async (req, res) => {
-  if (!hasFullAccess(req.session.role)) return res.redirect('/');
+  if (req.session.role !== 'admin') return res.redirect('/');
   const c   = await common();
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
@@ -4787,9 +4798,9 @@ app.get('/tally', async (req, res) => {
   });
 });
 
-// Block all Tally API routes for roles without full access
+// Block all Tally API routes for non-admin roles
 app.use('/api/tally', (req, res, next) => {
-  if (!hasFullAccess(req.session.role)) return res.status(403).json({ ok: false, error: 'Access denied' });
+  if (req.session.role !== 'admin') return res.status(403).json({ ok: false, error: 'Access denied' });
   next();
 });
 

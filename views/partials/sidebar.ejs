@@ -70,7 +70,7 @@
       <% } %>
     </div>
 
-    <% if (typeof hasFullAccess !== 'undefined' && hasFullAccess) { %>
+    <% if ((typeof isAdmin !== 'undefined' && isAdmin) || (typeof canViewCommission !== 'undefined' && canViewCommission)) { %>
     <div class="nav-section">
       <div class="nav-label">Admin</div>
       <% if (typeof isAdmin !== 'undefined' && isAdmin) { %>
@@ -78,9 +78,11 @@
         <i class="fas fa-users-gear"></i> Manage Users
       </a>
       <% } %>
+      <% if (typeof canViewCommission !== 'undefined' && canViewCommission) { %>
       <a href="/admin/commission" class="nav-item <%- active==='admin-commission'?'active':'' %>" onclick="closeSidebarOnMobile()">
         <i class="fas fa-percent"></i> Commission
       </a>
+      <% } %>
     </div>
     <% } %>
   </nav>
