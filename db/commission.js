@@ -277,7 +277,7 @@ const STAFF = {
   },
   pasha: {
     name: 'Pasha', title: 'Sales Manager', basis: 'order_payments', ownerUid: 'ss1@mustafa7', ownerName: 'SS1 B.', fromMonth: '2026-10',
-    rate: 1.5, special: { KHAN: 0.35, 'MT OPT': 0.35, 'BHOLA (Sky Seven)': 0.35, BHOLA: 0.35 },
+    rate: 1.5, special: { KHAN: 0.375, 'MT OPT': 0.375, 'BHOLA (Sky Seven)': 0.375, BHOLA: 0.375 },
     perPcs: { folder: '3. CHEWING TOBACCO', label: 'Chewing tobacco', rub: 4 },
   },
   tata: networkManager('Tata', 'tata@mustafa7', 'Tata B.'),
