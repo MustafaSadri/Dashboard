@@ -68,6 +68,20 @@ async function msGet(path, what) {
 }
 
 const isMonth = m => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m || ''));
+// A managers' commission period: a month ('2026-11') or a date range treated
+// as that month ('2026-11-05~2026-12-04', both days included).
+const isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(new Date(d + 'T00:00:00Z'));
+function periodRange(period) {
+  const [from, to] = String(period).split('~');
+  return to && isDay(from) && isDay(to) ? { from, to } : null;
+}
+function periodBounds(period) {
+  const r = periodRange(period);
+  if (!r) return monthBounds(period);
+  const next = new Date(r.to + 'T00:00:00Z');
+  next.setUTCDate(next.getUTCDate() + 1);
+  return [`${r.from} 00:00:00`, `${next.toISOString().slice(0, 10)} 00:00:00`];
+}
 function monthBounds(month) {
   const [y, m] = month.split('-').map(Number);
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
@@ -290,7 +304,7 @@ function fetchPaymentsIn(month) {
   return swr('payments_' + month, 3 * 60 * 1000, 20 * 60 * 1000, () => loadPaymentsIn(month));
 }
 async function loadPaymentsIn(month) {
-  const [from, to] = monthBounds(month);
+  const [from, to] = periodBounds(month);
   const filter = encodeURIComponent(`moment>=${from};moment<${to}`);
   const rows = [];
   for (const entity of ['paymentin', 'cashin']) {
@@ -469,7 +483,7 @@ async function fetchOwnerPayments(s, month) {
 // Every sales order in the month (anyone's) with pcs of the model; `amount`
 // is just that model's lines.
 async function fetchModelOrders(s, month) {
-  const [from, to] = monthBounds(month);
+  const [from, to] = periodBounds(month);
   const { rows } = await query(`
     SELECT o.name, to_char(o.moment, 'YYYY-MM-DD HH24:MI') AS date,
            COALESCE(cp.name, o.customer_name, '—') AS customer, COALESCE(st.name, o.state_name, '—') AS state,
@@ -490,8 +504,9 @@ async function fetchModelOrders(s, month) {
   }));
 }
 
-async function getGrowthReport(key, s, month) {
-  const [from, to] = monthBounds(month);
+async function getGrowthReport(key, s, period) {
+  const [from, to] = periodBounds(period);
+  const month = period.slice(0, 7);
   const g = s.growth;
   const [sales, shipCount, folderNames] = await Promise.all([
     query(`
@@ -513,19 +528,22 @@ async function getGrowthReport(key, s, month) {
   const rest = pcs - over;
   const overCommission = over * g.overRub, restCommission = rest * s.rub;
   return {
-    key, month, employee: s, customers: null, groups: [], payments: [], models,
+    key, month, period, range: periodRange(period), employee: s, customers: null, groups: [], payments: [], models,
     growth: { target, growthPcs, over, rest, overCommission, restCommission },
     totals: { count: shipCount.rows[0].n, pcs, total: overCommission + restCommission },
   };
 }
 
-async function getStaffReport(key, month) {
+// `period`: a month, or a date range (see periodRange) — a range counts as the
+// month it starts in for the new-customer 3-month window.
+async function getStaffReport(key, period) {
   const s = STAFF[key];
   if (!s) throw new Error('Unknown employee');
-  if (s.basis === 'shipment_growth') return getGrowthReport(key, s, month);
-  const rows = s.basis === 'order_payments' ? await fetchOwnerPayments(s, month)
-    : s.basis === 'model_pcs' ? await fetchModelOrders(s, month)
-    : (await fetchPaymentsIn(month)).filter(p => p.office === s.office);
+  if (s.basis === 'shipment_growth') return getGrowthReport(key, s, period);
+  const month = period.slice(0, 7);
+  const rows = s.basis === 'order_payments' ? await fetchOwnerPayments(s, period)
+    : s.basis === 'model_pcs' ? await fetchModelOrders(s, period)
+    : (await fetchPaymentsIn(period)).filter(p => p.office === s.office);
   const perPcs = s.perPcs ? s.perPcs.rub : 0;
   const newCustomers = s.newCustomer ? await getNewCustomers(key) : {};
   const isNewCustomer = name => {
@@ -556,7 +574,7 @@ async function getStaffReport(key, month) {
     return { name, start, until: start && addMonths(start, s.newCustomer.months - 1), active: isNewCustomer(name) };
   }) : null;
   return {
-    key, month, employee: s, customers,
+    key, month, period, range: periodRange(period), employee: s, customers,
     groups: order.filter(g => groups[g]).map(g => groups[g]),
     payments,
     totals: {
@@ -586,4 +604,4 @@ async function warmCaches() {
   }
 }
 
-module.exports = { isMonth, getReport, getShippedSales, STAFF, getStaffReport, setNewCustomer, warmCaches };
+module.exports = { isMonth, isDay, getReport, getShippedSales, STAFF, getStaffReport, setNewCustomer, warmCaches };

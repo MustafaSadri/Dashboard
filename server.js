@@ -471,7 +471,10 @@ app.get('/admin/commission/staff/:key', requireAdmin, async (req, res) => {
     }
     const month = commission.isMonth(req.query.month) && req.query.month >= s.fromMonth && req.query.month <= curMonth
       ? req.query.month : curMonth;
-    const report = await commission.getStaffReport(req.params.key, month);
+    // Optional date range (?from=YYYY-MM-DD&to=YYYY-MM-DD), calculated as one month
+    const { from, to } = req.query;
+    const range = commission.isDay(from) && commission.isDay(to) && from <= to && from.slice(0, 7) >= s.fromMonth;
+    const report = await commission.getStaffReport(req.params.key, range ? `${from}~${to}` : month);
     res.render('commission-staff', { ...c, active: 'admin-commission', report, months, staff: commission.STAFF });
   } catch (e) { res.status(500).render('error', { message: e.message }); }
 });
