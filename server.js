@@ -1578,35 +1578,50 @@ app.get('/orders-status', async (req, res) => {
 });
 
 // ── INVENTORY ────────────────────────────────────────────
+// Quantities are ON HAND (physically in a warehouse) from MoySklad's live
+// stock reports (db/inventory.js), with committed / in transit / available
+// alongside and a per-warehouse split. If MoySklad can't be reached and
+// nothing is cached yet, falls back to the synced ms_stock figures.
+const inventory = require('./db/inventory');
 app.get('/inventory', async (req, res) => {
   try {
     const c    = await common();
-    const rows = await getStock();
     const mutedSet = await getMutedModelSet();
+    let items, warehouses = [], liveAt = null;
+    try {
+      const snap = await inventory.stockSnapshot();
+      items = snap.items; warehouses = snap.warehouses; liveAt = snap.at;
+    } catch (e) {
+      console.error('[inventory] live stock unavailable, using synced stock:', e.message);
+      items = (await getStock()).map(r => ({
+        id: null, name: r.name || '—', model: baseNameOf(r.name || '—'), flavour: null,
+        onHand: r.quantity || 0, reserve: 0, inTransit: 0, available: r.quantity || 0, stores: [],
+      }));
+    }
+    const storeMap = it => Object.fromEntries(it.stores.map(w => [w.name, [w.onHand, w.reserve, w.inTransit, w.available]]));
 
-    let low = 0, outStk = 0, totalVal = 0, totalQty = 0;
-    rows.forEach(r => {
-      const q = r.quantity || 0;
-      totalQty += q; totalVal += q * (r.price || 0);
-      const isMuted = mutedSet.has(stockBaseName(r.name));
-      if (isMuted) return;
-      if (q <= 0) outStk++; else if (q < 50) low++;
+    let low = 0, outStk = 0, totalQty = 0;
+    items.forEach(r => {
+      totalQty += r.onHand;
+      if (mutedSet.has(stockBaseName(r.name))) return;
+      if (r.onHand <= 0) outStk++; else if (r.onHand < 50) low++;
     });
 
-    // Group variants by base model name (strip trailing "(Flavor)" suffix)
+    // Group flavours by model
     const modelMap = {};
-    rows.forEach(r => {
-      const fullName  = r.name || '—';
-      const baseName  = baseNameOf(fullName);
-      const flavorM   = fullName.match(/\(([^)]+)\)\s*$/);
-      const flavor    = flavorM ? flavorM[1] : null;
-      const qty       = r.quantity || 0;
-      const muted     = mutedSet.has(baseName);
-      const status    = muted ? 'Muted' : qty <= 0 ? 'Out of Stock' : qty < 50 ? 'Low Stock' : 'In Stock';
-
-      if (!modelMap[baseName]) modelMap[baseName] = { name: baseName, totalQty: 0, variants: [], muted };
-      modelMap[baseName].totalQty += qty;
-      modelMap[baseName].variants.push({ name: flavor || fullName, qty, status });
+    items.forEach(r => {
+      const baseName = r.model || baseNameOf(r.name);
+      const muted    = mutedSet.has(baseName);
+      const status   = muted ? 'Muted' : r.onHand <= 0 ? 'Out of Stock' : r.onHand < 50 ? 'Low Stock' : 'In Stock';
+      if (!modelMap[baseName]) modelMap[baseName] = { name: baseName, totalQty: 0, reserve: 0, inTransit: 0, available: 0, stores: {}, variants: [], muted };
+      const m = modelMap[baseName];
+      m.totalQty += r.onHand; m.reserve += r.reserve; m.inTransit += r.inTransit; m.available += r.available;
+      r.stores.forEach(w => {
+        const t = (m.stores[w.name] = m.stores[w.name] || [0, 0, 0, 0]);
+        t[0] += w.onHand; t[1] += w.reserve; t[2] += w.inTransit; t[3] += w.available;
+      });
+      m.variants.push({ id: r.id, name: r.flavour || r.name, qty: r.onHand, reserve: r.reserve, inTransit: r.inTransit,
+                        available: r.available, stores: storeMap(r), status });
     });
 
     const models = Object.values(modelMap).map(m => {
@@ -1615,6 +1630,10 @@ app.get('/inventory', async (req, res) => {
       return {
         name:         m.name,
         totalQty:     m.totalQty,
+        reserve:      m.reserve,
+        inTransit:    m.inTransit,
+        available:    m.available,
+        stores:       m.stores,
         variantCount: m.variants.length,
         muted:        m.muted,
         status:       m.muted ? 'Muted' : hasOut ? 'Out of Stock' : hasLow ? 'Low Stock' : 'In Stock',
@@ -1622,24 +1641,44 @@ app.get('/inventory', async (req, res) => {
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
 
+    const warehouseTotals = warehouses.map(name => {
+      const t = [0, 0, 0, 0];
+      models.forEach(m => (m.stores[name] || [0, 0, 0, 0]).forEach((v, i) => { t[i] += v; }));
+      return { name, onHand: t[0], reserve: t[1], inTransit: t[2], available: t[3] };
+    });
+
     // Detail lists for modal buttons on stat cards
-    const outItems = rows
-      .filter(r => (r.quantity || 0) <= 0 && !mutedSet.has(stockBaseName(r.name)))
+    const outItems = items
+      .filter(r => r.onHand <= 0 && !mutedSet.has(stockBaseName(r.name)))
       .map(r => ({ name: r.name || '—', qty: 0 }))
       .sort((a, b) => a.name.localeCompare(b.name));
-    const lowItems = rows
-      .filter(r => (r.quantity || 0) > 0 && (r.quantity || 0) < 50 && !mutedSet.has(stockBaseName(r.name)))
-      .map(r => ({ name: r.name || '—', qty: r.quantity }))
+    const lowItems = items
+      .filter(r => r.onHand > 0 && r.onHand < 50 && !mutedSet.has(stockBaseName(r.name)))
+      .map(r => ({ name: r.name || '—', qty: r.onHand }))
       .sort((a, b) => a.qty - b.qty);
 
     res.render('inventory', {
       ...c, active: 'inventory',
-      models, totalSKU: rows.length, low, outStk,
-      totalVal: totalVal / 100, totalQty,
+      models, totalSKU: items.length, low, outStk, totalQty,
+      totalInTransit: items.reduce((a, r) => a + r.inTransit, 0),
+      warehouseTotals, liveAt,
       outJSON: JSON.stringify(outItems),
       lowJSON: JSON.stringify(lowItems)
     });
   } catch(e) { res.status(500).render('error', { message: e.message }); }
+});
+
+// One flavour (?id=) or one model (?model=): stock per warehouse and its
+// movement history (?from=&to= YYYY-MM-DD, ?warehouse=).
+app.get('/api/inventory/detail', async (req, res) => {
+  try {
+    const day = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d : null;
+    const opts = { from: day(req.query.from), to: day(req.query.to), warehouse: req.query.warehouse ? String(req.query.warehouse) : null };
+    const detail = req.query.id ? await inventory.itemDetail(String(req.query.id), opts)
+      : req.query.model ? await inventory.modelDetail(String(req.query.model), opts) : null;
+    if (!detail) return res.status(404).json({ ok: false, error: 'Item not found. Reload the page.' });
+    res.json({ ok: true, ...detail });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 // ── Stock alert mute toggle (per model) ───────────────────
@@ -3411,6 +3450,8 @@ async function buildChatContext() {
       ``,
       `━━━ DECISION RULES ━━━`,
       `- MoySklad shipments/orders/customers/stock/salesmen → query_moysklad`,
+      `- Current stock / pcs left / stock in a warehouse / in transit / committed → inventory_stock (live, per warehouse; "stock" means on_hand unless asked otherwise)`,
+      `- Stock history / when stock came in or went out / transfers / write-offs → stock_movements`,
       ...(isAdminCtx ? [
       `- Tally: outstanding receivables, debtors, payments, purchases, expenses, P&L → query_tally`,
       `- "Who owes us money" / overdue / receivables → query_tally data_type="overdue" or "debtors"`,
@@ -4193,6 +4234,32 @@ ROUTING:
     }
   },
   {
+    name: 'inventory_stock',
+    description: 'LIVE MoySklad stock right now, per flavour and per warehouse: on_hand (physically in the warehouse), committed (reserved for orders), in_transit (ordered / on the way, NOT on hand) and available (on_hand - committed + in_transit). Use for any question about current stock, how many pcs are left, stock in a warehouse, what is in transit, or warehouse-wise stock. Leave search empty for everything.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        search:    { type: 'string', description: 'Model and/or flavour words, e.g. "GH23000", "GH23000 cucumber", "duke 20000". Empty = all items.' },
+        warehouse: { type: 'string', description: 'Optional warehouse name, e.g. "Yuzhnie Varota", "Vladivostok", "Vladivostok Transit", "Lublino".' }
+      }
+    }
+  },
+  {
+    name: 'stock_movements',
+    description: 'History of stock IN and OUT for a model or flavour from MoySklad: purchase receipts, stock-ins, shipments, transfers between warehouses, write-offs, returns — with date, document number, counterparty, warehouse, quantity and the on-hand balance after each movement. Use for "when did stock come in", "how much went out", "transfers to Vladivostok", "write-offs", stock history.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        search:    { type: 'string', description: 'Model and/or flavour words, e.g. "GH23000" or "GH23000 Cucumber Lime". Required.' },
+        from:      { type: 'string', description: 'Start date YYYY-MM-DD (optional).' },
+        to:        { type: 'string', description: 'End date YYYY-MM-DD (optional).' },
+        warehouse: { type: 'string', description: 'Optional warehouse name.' },
+        type:      { type: 'string', description: 'Optional: "in", "out", or a movement type like "Shipment", "Purchase receipt", "Transfer", "Write-off", "Stock-in".' }
+      },
+      required: ['search']
+    }
+  },
+  {
     name: 'run_moysklad_sql',
     description: `Write and run your own read-only SQL (PostgreSQL) over the MoySklad data. Use this for ANY MoySklad question the fixed tools don't answer exactly — custom filters, joins, specific orders/customers/products, comparisons, unusual groupings. Exact numbers, not estimates. One SELECT (or WITH … SELECT) only, max ${AI_QUERY_MAX_ROWS} rows returned — aggregate in SQL rather than pulling raw rows. Data is synced from MoySklad every minute.
 
@@ -4302,6 +4369,8 @@ function getToolStatusText(toolUses) {
       return `MoySklad ${dt}`;
     }
     if (t.name === 'web_search')      return 'web search';
+    if (t.name === 'inventory_stock') return 'MoySklad live stock';
+    if (t.name === 'stock_movements') return 'MoySklad stock movements';
     if (t.name === 'analyze')         return `analytics · ${(t.input.analysis_type||'').replace(/_/g,' ')}`;
     if (t.name === 'predict_sales')   return 'sales forecast';
     if (t.name === 'compare_sources') return 'comparing Tally vs MoySklad';
@@ -4390,6 +4459,8 @@ app.post('/api/chat', async (req, res) => {
           if (t.name === 'compare_sources')  return tallyBlocked ? Promise.resolve(JSON.stringify({ error: 'Tally access is not available for this account.' })) : toolCompareSources(t.input);
           if (t.name === 'run_tally_query')  return tallyBlocked ? Promise.resolve(JSON.stringify({ error: 'Tally access is not available for this account.' })) : toolRunTallyQuery(t.input);
           if (t.name === 'run_moysklad_sql') return toolRunMoyskladSql(t.input);
+          if (t.name === 'inventory_stock')  return inventory.chatStock(t.input).then(JSON.stringify).catch(e => JSON.stringify({ error: e.message }));
+          if (t.name === 'stock_movements')  return inventory.chatMovements(t.input).then(JSON.stringify).catch(e => JSON.stringify({ error: e.message }));
           if (t.name === 'predict_sales')    return toolPredictSales(t.input);
           if (t.name === 'analyze')          return toolAnalytics(t.input);
           return Promise.resolve(JSON.stringify({ error: 'Unknown tool: ' + t.name }));
@@ -5158,4 +5229,7 @@ require('./sync/scheduler').start();
 if (process.env.TOKEN) {
   setTimeout(() => commission.warmCaches(), 15 * 1000).unref();
   setInterval(() => commission.warmCaches(), 3 * 60 * 1000).unref();
+  // Inventory page: live stock and every model's movement history
+  setTimeout(() => inventory.warmCaches(), 45 * 1000).unref();
+  setInterval(() => inventory.warmCaches(), 3 * 60 * 1000).unref();
 }

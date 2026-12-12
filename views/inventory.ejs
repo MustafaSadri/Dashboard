@@ -3,19 +3,26 @@
 <div class="main">
   <%- include('partials/header', {pageTitle: 'Inventory'}) %>
   <div class="page">
+    <% var n = function (v) { return Math.round(v || 0).toLocaleString('en-US'); }; %>
 
     <!-- Summary Cards -->
-    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+    <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
       <div class="stat-card success">
         <div class="stat-label">Total SKUs</div>
         <div class="stat-value"><%- totalSKU %></div>
         <div class="stat-sub"><%- models.length %> models</div>
         <i class="fas fa-boxes-stacked stat-icon"></i>
       </div>
+      <div class="stat-card">
+        <div class="stat-label">On Hand</div>
+        <div class="stat-value"><%- n(totalQty) %></div>
+        <div class="stat-sub">pcs in warehouses · <%- n(totalInTransit) %> in transit</div>
+        <i class="fas fa-warehouse stat-icon"></i>
+      </div>
       <div class="stat-card warn" style="cursor:pointer" onclick="openInvModal('low')">
         <div class="stat-label">Low Stock</div>
         <div class="stat-value"><%- low %></div>
-        <div class="stat-sub">qty &lt; 50</div>
+        <div class="stat-sub">on hand &lt; 50</div>
         <div class="inv-view-details">View Details <i class="fas fa-chevron-right" style="font-size:9px"></i></div>
         <i class="fas fa-exclamation-triangle stat-icon"></i>
       </div>
@@ -31,15 +38,43 @@
     <script type="application/json" id="outData"><%- outJSON %></script>
     <script type="application/json" id="lowData"><%- lowJSON %></script>
 
+    <% if (warehouseTotals.length) { %>
+    <!-- Warehouse-wise stock -->
+    <div class="inv-whs" id="invWhs">
+      <button type="button" class="inv-wh on" data-wh="" onclick="selectWarehouse('')">
+        <span class="inv-wh-name"><i class="fas fa-layer-group"></i> All warehouses</span>
+        <span class="inv-wh-qty"><%- n(totalQty) %></span>
+        <span class="inv-wh-sub">on hand · <%- n(totalInTransit) %> in transit</span>
+      </button>
+      <% warehouseTotals.forEach(function (w) { %>
+      <button type="button" class="inv-wh" data-wh="<%= w.name %>" onclick="selectWarehouse(this.dataset.wh)">
+        <span class="inv-wh-name"><i class="fas fa-warehouse"></i> <%= w.name %></span>
+        <span class="inv-wh-qty"><%- n(w.onHand) %></span>
+        <span class="inv-wh-sub">on hand<%- w.inTransit ? ' · ' + n(w.inTransit) + ' in transit' : '' %></span>
+      </button>
+      <% }) %>
+    </div>
+    <% } %>
+
     <!-- Models Table -->
     <div class="card">
-      <div class="card-title"><i class="fas fa-table"></i> Models (<%- models.length %>)</div>
+      <div class="card-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span><i class="fas fa-table"></i> Models (<%- models.length %>) — <span id="whLabel">All warehouses</span></span>
+        <div style="position:relative;margin-left:auto;min-width:220px">
+          <i class="fas fa-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text2);pointer-events:none"></i>
+          <input id="modelSearch" type="text" placeholder="Search models…" oninput="filterModels()"
+            style="width:100%;box-sizing:border-box;padding:7px 10px 7px 30px;font-size:12px;background:var(--card);border:1px solid var(--border);border-radius:7px;color:var(--text);outline:none;text-transform:none;letter-spacing:normal;font-weight:400">
+        </div>
+      </div>
       <div class="table-wrap">
         <table id="invTable">
           <thead>
             <tr>
               <th>Model</th>
-              <th style="text-align:right">Total Qty</th>
+              <th style="text-align:right">On Hand</th>
+              <th style="text-align:right" class="inv-hide-sm">Committed</th>
+              <th style="text-align:right" class="inv-hide-sm">In Transit</th>
+              <th style="text-align:right" class="inv-hide-sm">Available</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -48,8 +83,11 @@
 
             <% var sc = model.status==='In Stock'?'badge-instock':model.status==='Low Stock'?'badge-low':model.status==='Muted'?'badge-muted':'badge-out'; %>
             <% var hasVariants = model.variantCount > 1; %>
+            <% var single = !hasVariants && model.variants[0] && model.variants[0].id; %>
 
-            <tr class="model-row" <%- hasVariants ? 'onclick="toggleModel('+idx+')" style="cursor:pointer"' : '' %>>
+            <tr class="model-row" data-model="<%= model.name %>" data-stores="<%= JSON.stringify(model.stores) %>"
+                data-all="<%= JSON.stringify([model.totalQty, model.reserve, model.inTransit, model.available]) %>"
+                <%- hasVariants ? 'onclick="toggleModel('+idx+')" style="cursor:pointer"' : '' %>>
               <td>
                 <div style="display:flex;align-items:center;gap:10px">
                   <% if (hasVariants) { %>
@@ -62,9 +100,18 @@
                   <% if (hasVariants) { %>
                   <span style="font-size:11px;color:var(--text2);flex-shrink:0"><%- model.variantCount %> variants</span>
                   <% } %>
+                  <% if (hasVariants || single) { %>
+                  <button type="button" class="inv-detail-btn" title="Stock per warehouse and history"
+                    data-model="<%= model.name %>" onclick="event.stopPropagation(); openDetail({ model: this.dataset.model, title: this.dataset.model })">
+                    <i class="fas fa-clock-rotate-left"></i> Details
+                  </button>
+                  <% } %>
                 </div>
               </td>
-              <td style="text-align:right;font-weight:700;font-size:15px"><%- model.totalQty %></td>
+              <td class="q0" style="text-align:right;font-weight:700;font-size:15px"><%- model.totalQty %></td>
+              <td class="q1 inv-hide-sm" style="text-align:right;color:var(--text2)"><%- model.reserve %></td>
+              <td class="q2 inv-hide-sm" style="text-align:right;color:var(--text2)"><%- model.inTransit %></td>
+              <td class="q3 inv-hide-sm" style="text-align:right;color:var(--text2)"><%- model.available %></td>
               <td>
                 <div style="display:flex;align-items:center;gap:8px">
                   <span class="badge <%- sc %>"><%- model.status %></span>
@@ -81,8 +128,8 @@
             </tr>
 
             <% if (hasVariants) { %>
-            <tr id="detail-<%- idx %>" style="display:none">
-              <td colspan="3" style="padding:0 0 4px 0">
+            <tr id="detail-<%- idx %>" class="variants-row" style="display:none">
+              <td colspan="6" style="padding:0 0 4px 0">
                 <div style="background:var(--bg);border-bottom:1px solid var(--border);padding:8px 0 4px 42px">
                   <div style="padding:0 12px 8px 0">
                     <div style="position:relative">
@@ -96,17 +143,30 @@
                   <table style="width:100%">
                     <thead>
                       <tr>
-                        <th style="font-size:10px;padding:6px 12px;background:transparent;border-bottom:1px solid var(--border)">Flavor / Variant</th>
-                        <th style="font-size:10px;padding:6px 12px;text-align:right;background:transparent;border-bottom:1px solid var(--border)">Qty</th>
-                        <th style="font-size:10px;padding:6px 12px;background:transparent;border-bottom:1px solid var(--border)">Status</th>
+                        <th class="inv-vth">Flavor / Variant</th>
+                        <th class="inv-vth" style="text-align:right">On Hand</th>
+                        <th class="inv-vth inv-hide-sm" style="text-align:right">Committed</th>
+                        <th class="inv-vth inv-hide-sm" style="text-align:right">In Transit</th>
+                        <th class="inv-vth inv-hide-sm" style="text-align:right">Available</th>
+                        <th class="inv-vth">Status</th>
                       </tr>
                     </thead>
                     <tbody id="vbody-<%- idx %>">
                     <% model.variants.forEach(function(v) { %>
                       <% var vc = v.status==='In Stock'?'badge-instock':v.status==='Low Stock'?'badge-low':v.status==='Muted'?'badge-muted':'badge-out'; %>
-                      <tr style="border-bottom:1px solid rgba(217,119,87,.04)">
-                        <td style="padding:7px 12px;font-size:13px;color:var(--text)"><%- v.name %></td>
-                        <td style="padding:7px 12px;text-align:right;font-weight:600"><%- v.qty %></td>
+                      <tr class="variant-row" data-stores="<%= JSON.stringify(v.stores) %>"
+                          data-all="<%= JSON.stringify([v.qty, v.reserve, v.inTransit, v.available]) %>"
+                          style="border-bottom:1px solid rgba(217,119,87,.04)">
+                        <td style="padding:7px 12px;font-size:13px;color:var(--text)">
+                          <% if (v.id) { %>
+                          <a href="#" class="inv-flavour" data-id="<%= v.id %>" data-title="<%= model.name %> — <%= v.name %>"
+                             onclick="event.preventDefault(); openDetail({ id: this.dataset.id, title: this.dataset.title })"><%- v.name %></a>
+                          <% } else { %><%- v.name %><% } %>
+                        </td>
+                        <td class="q0" style="padding:7px 12px;text-align:right;font-weight:600"><%- v.qty %></td>
+                        <td class="q1 inv-hide-sm" style="padding:7px 12px;text-align:right;color:var(--text2)"><%- v.reserve %></td>
+                        <td class="q2 inv-hide-sm" style="padding:7px 12px;text-align:right;color:var(--text2)"><%- v.inTransit %></td>
+                        <td class="q3 inv-hide-sm" style="padding:7px 12px;text-align:right;color:var(--text2)"><%- v.available %></td>
                         <td style="padding:7px 12px"><span class="badge <%- vc %>"><%- v.status %></span></td>
                       </tr>
                     <% }) %>
@@ -154,7 +214,7 @@
         <thead>
           <tr>
             <th style="font-size:11px;padding:8px 0;text-align:left;border-bottom:1px solid var(--border);color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.6px">Item / Flavor</th>
-            <th style="font-size:11px;padding:8px 0;text-align:right;border-bottom:1px solid var(--border);color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.6px">Qty</th>
+            <th style="font-size:11px;padding:8px 0;text-align:right;border-bottom:1px solid var(--border);color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.6px">On Hand</th>
           </tr>
         </thead>
         <tbody id="invModalBody"></tbody>
@@ -163,11 +223,70 @@
   </div>
 </div>
 
+<!-- Stock detail (per warehouse + movement history) -->
+<div id="invDetail" hidden onclick="if (event.target === this) closeDetail()">
+  <div class="invd-box">
+    <div class="invd-head">
+      <div>
+        <div class="invd-title" id="invdTitle"></div>
+        <div class="invd-sub" id="invdSub"></div>
+      </div>
+      <button type="button" class="invd-x" onclick="closeDetail()" title="Close"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="invd-body" id="invdBody"></div>
+  </div>
+</div>
+
 <style>
 @keyframes modalIn {
   from { opacity:0; transform:scale(.93) translateY(12px); }
   to   { opacity:1; transform:scale(1)  translateY(0); }
 }
+.inv-whs { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:0 0 20px; }
+.inv-wh { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:14px 16px; border-radius:12px; border:1.5px solid var(--border);
+          background:var(--card); color:var(--text); cursor:pointer; text-align:left; font:inherit; transition:border-color .15s, background .15s; }
+.inv-wh:hover { border-color:rgba(217,119,87,.5); }
+.inv-wh.on { border-color:var(--accent); background:rgba(217,119,87,.08); }
+.inv-wh-name { font-size:12px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; }
+.inv-wh-qty { font-size:22px; font-weight:800; }
+.inv-wh-sub { font-size:11.5px; color:var(--text2); }
+.inv-vth { font-size:10px; padding:6px 12px; background:transparent; border-bottom:1px solid var(--border); }
+.inv-detail-btn { margin-left:auto; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:transparent;
+                  color:var(--text2); font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.inv-detail-btn:hover { border-color:var(--accent); color:var(--accent); }
+.inv-flavour { color:var(--text); text-decoration:none; border-bottom:1px dashed rgba(217,119,87,.45); }
+.inv-flavour:hover { color:var(--accent); }
+.wh-zero { opacity:.4; }
+#invDetail { position:fixed; inset:0; z-index:2100; background:rgba(20,16,13,.72); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+             display:flex; align-items:flex-start; justify-content:center; padding:28px 16px; overflow-y:auto; box-sizing:border-box; }
+#invDetail[hidden] { display:none; }
+.invd-box { background:var(--card); border-radius:18px; width:100%; max-width:1050px; box-shadow:0 24px 80px rgba(0,0,0,.55),0 0 0 1px rgba(217,119,87,.18);
+            animation:modalIn .22s cubic-bezier(.34,1.2,.64,1); }
+.invd-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:20px 22px 14px; border-bottom:1px solid var(--border); }
+.invd-title { font-size:17px; font-weight:700; }
+.invd-sub { font-size:12px; color:var(--text2); margin-top:4px; }
+.invd-x { background:rgba(217,119,87,.1); border:none; color:var(--text2); cursor:pointer; font-size:14px; width:32px; height:32px; border-radius:8px; flex:none; }
+.invd-body { padding:16px 22px 22px; }
+.invd-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:18px; }
+.invd-stat { background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:10px 14px; }
+.invd-stat b { display:block; font-size:20px; margin-top:2px; }
+.invd-stat span { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; font-weight:700; }
+.invd-sec { font-size:13px; font-weight:700; margin:18px 0 8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.invd-tbl { width:100%; border-collapse:collapse; font-size:12.5px; }
+.invd-tbl th { font-size:10.5px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; padding:7px 10px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
+.invd-tbl td { padding:7px 10px; border-bottom:1px solid rgba(217,119,87,.07); white-space:nowrap; }
+.invd-tbl .r { text-align:right; }
+.invd-tbl tfoot td { font-weight:700; border-top:2px solid var(--border); }
+.invd-in { color:var(--accent2); font-weight:700; }
+.invd-out { color:var(--danger); font-weight:700; }
+.invd-filters { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-left:auto; font-weight:600; }
+.invd-filters input, .invd-filters select { padding:6px 9px; border-radius:8px; border:1px solid var(--border); background:var(--bg2); color:var(--text); font-size:12px; }
+.invd-filters button { padding:6px 12px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+.invd-chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.invd-chip { font-size:11.5px; padding:4px 10px; border-radius:999px; background:var(--bg3); border:1px solid var(--border); color:var(--text2); }
+.invd-scroll { max-height:420px; overflow:auto; border:1px solid var(--border); border-radius:10px; }
+.invd-scroll thead th { position:sticky; top:0; background:var(--card); }
+@media (max-width: 760px) { .inv-hide-sm { display:none; } .inv-detail-btn { margin-left:6px; } }
 </style>
 
 <script>
@@ -192,6 +311,28 @@ function filterVariants(idx) {
   });
 }
 
+function filterModels() {
+  var q = document.getElementById('modelSearch').value.toLowerCase().trim();
+  document.querySelectorAll('#invTable > tbody > tr.model-row').forEach(function (row) {
+    var show = !q || row.dataset.model.toLowerCase().includes(q);
+    row.style.display = show ? '' : 'none';
+    var next = row.nextElementSibling;
+    if (!show && next && next.classList.contains('variants-row')) next.style.display = 'none';
+  });
+}
+
+// Warehouse-wise view: swaps every On hand / Committed / In transit / Available
+// cell to that warehouse's figures ('' = all warehouses).
+function selectWarehouse(wh) {
+  document.querySelectorAll('.inv-wh').forEach(function (b) { b.classList.toggle('on', b.dataset.wh === wh); });
+  document.getElementById('whLabel').textContent = wh || 'All warehouses';
+  document.querySelectorAll('#invTable tr[data-all]').forEach(function (row) {
+    var vals = wh ? (JSON.parse(row.dataset.stores)[wh] || [0, 0, 0, 0]) : JSON.parse(row.dataset.all);
+    for (var i = 0; i < 4; i++) { var cell = row.querySelector('.q' + i); if (cell) cell.textContent = vals[i]; }
+    row.classList.toggle('wh-zero', !!wh && !vals[0] && !vals[1] && !vals[2]);
+  });
+}
+
 var OUT_ITEMS = JSON.parse(document.getElementById('outData').textContent);
 var LOW_ITEMS = JSON.parse(document.getElementById('lowData').textContent);
 
@@ -201,8 +342,8 @@ function openInvModal(type) {
   var icon  = type === 'out' ? 'fa-box-open' : 'fa-exclamation-triangle';
   var color = type === 'out' ? 'var(--danger)' : 'var(--warn)';
   var sub   = type === 'out'
-    ? items.length + ' items with zero quantity'
-    : items.length + ' items with qty below 50';
+    ? items.length + ' items with zero on hand'
+    : items.length + ' items with on hand below 50';
 
   document.getElementById('invModalTitle').innerHTML =
     '<i class="fas ' + icon + '" style="margin-right:8px;color:' + color + '"></i>' + title;
@@ -222,7 +363,7 @@ function openInvModal(type) {
         'onmouseover="this.style.background=\'rgba(217,119,87,.05)\'" onmouseout="this.style.background=\'\'">' +
         '<td style="padding:10px 0;font-size:13px">' +
           '<i class="fas fa-circle" style="font-size:6px;color:' + dot + ';margin-right:8px;vertical-align:middle"></i>' +
-          item.name +
+          esc(item.name) +
         '</td>' +
         '<td style="padding:10px 0;text-align:right;font-weight:700;font-size:14px" class="' + cls + '">' + item.qty + '</td></tr>';
     });
@@ -237,7 +378,7 @@ function closeInvModal() {
 }
 
 document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') closeInvModal();
+  if (e.key === 'Escape') { closeInvModal(); closeDetail(); }
 });
 
 function handleMuteClick(btn) {
@@ -257,6 +398,107 @@ function toggleMute(btn, baseName, currentlyMuted) {
       else { btn.disabled = false; alert('Could not update mute status: ' + (data.error || 'unknown error')); }
     })
     .catch(function(e) { btn.disabled = false; alert('Could not update mute status: ' + e.message); });
+}
+
+// ── Stock detail: per warehouse + movement history ─────────
+var ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
+function fmt(v) { return Math.round(v || 0).toLocaleString('en-US'); }
+var _detail = null;   // { id | model, title, from, to, warehouse }
+
+function openDetail(q) {
+  _detail = { id: q.id || null, model: q.model || null, title: q.title, from: '', to: '', warehouse: '' };
+  document.getElementById('invdTitle').textContent = q.title;
+  document.getElementById('invDetail').hidden = false;
+  document.body.style.overflow = 'hidden';
+  loadDetail();
+}
+function closeDetail() {
+  var el = document.getElementById('invDetail');
+  if (!el || el.hidden) return;
+  el.hidden = true;
+  document.body.style.overflow = '';
+}
+function applyDetailFilters() {
+  _detail.from = document.getElementById('invdFrom').value;
+  _detail.to = document.getElementById('invdTo').value;
+  _detail.warehouse = document.getElementById('invdWh').value;
+  loadDetail();
+}
+function loadDetail() {
+  var d = _detail;
+  var qs = (d.id ? 'id=' + encodeURIComponent(d.id) : 'model=' + encodeURIComponent(d.model)) +
+    (d.from ? '&from=' + d.from : '') + (d.to ? '&to=' + d.to : '') + (d.warehouse ? '&warehouse=' + encodeURIComponent(d.warehouse) : '');
+  document.getElementById('invdSub').textContent = '';
+  document.getElementById('invdBody').innerHTML =
+    '<div style="text-align:center;padding:50px;color:var(--text2)"><i class="fas fa-spinner fa-spin"></i> Loading stock and history from MoySklad… the first time this can take up to a minute.</div>';
+  fetch('/api/inventory/detail?' + qs)
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (d !== _detail) return;
+      if (!data.ok) throw new Error(data.error || 'Could not load');
+      renderDetail(data);
+    })
+    .catch(function (e) {
+      if (d !== _detail) return;
+      document.getElementById('invdBody').innerHTML = '<div style="text-align:center;padding:40px;color:var(--danger)">' + esc(e.message) + '</div>';
+    });
+}
+function renderDetail(data) {
+  var d = _detail, T = data.totals, H = data.history;
+  document.getElementById('invdSub').textContent = data.kind === 'model'
+    ? data.flavours.length + ' flavour' + (data.flavours.length === 1 ? '' : 's') + ' · stock right now, per warehouse'
+    : 'Flavour · stock right now, per warehouse';
+  var html = '<div class="invd-stats">' +
+    '<div class="invd-stat"><span>On hand</span><b>' + fmt(T.onHand) + '</b></div>' +
+    '<div class="invd-stat"><span>Committed</span><b>' + fmt(T.reserve) + '</b></div>' +
+    '<div class="invd-stat"><span>In transit</span><b>' + fmt(T.inTransit) + '</b></div>' +
+    '<div class="invd-stat"><span>Available</span><b>' + fmt(T.available) + '</b></div></div>';
+
+  html += '<div class="invd-sec"><i class="fas fa-warehouse"></i> By warehouse</div>' +
+    '<div class="table-wrap"><table class="invd-tbl"><thead><tr><th>Warehouse</th><th class="r">On hand</th><th class="r">Committed</th><th class="r">In transit</th><th class="r">Available</th></tr></thead><tbody>' +
+    (data.warehouses.length ? data.warehouses.map(function (w) {
+      return '<tr><td>' + esc(w.name) + '</td><td class="r"><b>' + fmt(w.onHand) + '</b></td><td class="r">' + fmt(w.reserve) + '</td><td class="r">' + fmt(w.inTransit) + '</td><td class="r">' + fmt(w.available) + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" style="color:var(--text2)">No stock in any warehouse</td></tr>') +
+    '</tbody><tfoot><tr><td>Total</td><td class="r">' + fmt(T.onHand) + '</td><td class="r">' + fmt(T.reserve) + '</td><td class="r">' + fmt(T.inTransit) + '</td><td class="r">' + fmt(T.available) + '</td></tr></tfoot></table></div>';
+
+  if (data.kind === 'model') {
+    html += '<div class="invd-sec"><i class="fas fa-list"></i> Flavours</div>' +
+      '<div class="invd-scroll" style="max-height:260px"><table class="invd-tbl"><thead><tr><th>Flavour</th><th class="r">On hand</th><th class="r">Committed</th><th class="r">In transit</th><th class="r">Available</th></tr></thead><tbody>' +
+      data.flavours.map(function (f) {
+        return '<tr><td><a href="#" class="inv-flavour" data-id="' + esc(f.id) + '" data-title="' + esc(data.name + ' — ' + f.name) + '" onclick="event.preventDefault(); openDetail({ id: this.dataset.id, title: this.dataset.title })">' + esc(f.name) + '</a></td>' +
+          '<td class="r"><b>' + fmt(f.onHand) + '</b></td><td class="r">' + fmt(f.reserve) + '</td><td class="r">' + fmt(f.inTransit) + '</td><td class="r">' + fmt(f.available) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  var whOpts = '<option value="">All warehouses</option>' + data.warehouses.map(function (w) {
+    return '<option' + (w.name === d.warehouse ? ' selected' : '') + '>' + esc(w.name) + '</option>';
+  }).join('');
+  if (d.warehouse && !data.warehouses.some(function (w) { return w.name === d.warehouse; }))
+    whOpts += '<option selected>' + esc(d.warehouse) + '</option>';
+  html += '<div class="invd-sec"><i class="fas fa-clock-rotate-left"></i> Stock movements (in / out)' +
+    '<div class="invd-filters">' +
+      '<input type="date" id="invdFrom" value="' + esc(d.from) + '" aria-label="From"> – <input type="date" id="invdTo" value="' + esc(d.to) + '" aria-label="To">' +
+      '<select id="invdWh" aria-label="Warehouse">' + whOpts + '</select>' +
+      '<button type="button" onclick="applyDetailFilters()">Apply</button></div></div>';
+  html += '<div class="invd-chips"><span class="invd-chip">' + fmt(H.count) + ' movements</span>' +
+    '<span class="invd-chip">In <b class="invd-in">+' + fmt(H.totalIn) + '</b></span><span class="invd-chip">Out <b class="invd-out">−' + fmt(H.totalOut) + '</b></span>' +
+    H.byType.map(function (t) {
+      return '<span class="invd-chip">' + esc(t.label) + ': ' + (t.in ? '<b class="invd-in">+' + fmt(t.in) + '</b> ' : '') + (t.out ? '<b class="invd-out">−' + fmt(t.out) + '</b>' : '') + '</span>';
+    }).join('') + '</div>';
+  var multi = data.kind === 'model';
+  html += '<div class="invd-scroll"><table class="invd-tbl"><thead><tr><th>Date</th><th>Type</th><th>Document</th>' + (multi ? '<th>Flavour</th>' : '') +
+    '<th>Warehouse</th><th>Counterparty</th><th class="r">In</th><th class="r">Out</th><th class="r">Balance (all warehouses)</th></tr></thead><tbody>' +
+    (H.rows.length ? H.rows.map(function (m) {
+      return '<tr><td>' + esc(m.date) + '</td><td>' + esc(m.label) + '</td><td>' +
+        (m.link ? '<a href="' + esc(m.link) + '" target="_blank" rel="noopener" style="color:var(--accent)">' + esc(m.doc) + '</a>' : esc(m.doc)) + '</td>' +
+        (multi ? '<td>' + esc(m.item) + '</td>' : '') + '<td>' + esc(m.warehouse) + '</td><td>' + esc(m.agent || '—') + '</td>' +
+        '<td class="r invd-in">' + (m.qty > 0 ? '+' + fmt(m.qty) : '') + '</td><td class="r invd-out">' + (m.qty < 0 ? '−' + fmt(-m.qty) : '') + '</td>' +
+        '<td class="r">' + fmt(m.balance) + '</td></tr>';
+    }).join('') : '<tr><td colspan="' + (multi ? 9 : 8) + '" style="text-align:center;padding:24px;color:var(--text2)">No movements in this period</td></tr>') +
+    '</tbody></table></div>' +
+    (H.truncated ? '<div style="font-size:11.5px;color:var(--text2);margin-top:6px">Showing the latest ' + fmt(H.rows.length) + ' of ' + fmt(H.count) + ' — pick a date range to see older ones.</div>' : '');
+  document.getElementById('invdBody').innerHTML = html;
 }
 </script>
 
