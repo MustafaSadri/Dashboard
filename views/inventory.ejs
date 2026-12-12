@@ -63,7 +63,7 @@
         <div style="position:relative;margin-left:auto;min-width:220px">
           <i class="fas fa-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text2);pointer-events:none"></i>
           <input id="modelSearch" type="text" placeholder="Search models…" oninput="filterModels()"
-            style="width:100%;box-sizing:border-box;padding:7px 10px 7px 30px;font-size:12px;background:var(--card);border:1px solid var(--border);border-radius:7px;color:var(--text);outline:none;text-transform:none;letter-spacing:normal;font-weight:400">
+            style="width:100%;box-sizing:border-box;padding:7px 10px 7px 30px;font-size:12px;background:var(--bg2);border:1px solid var(--border);border-radius:7px;color:var(--text);outline:none;text-transform:none;letter-spacing:normal;font-weight:400">
         </div>
       </div>
       <div class="table-wrap">
@@ -137,7 +137,7 @@
                       <input id="search-<%- idx %>" type="text" placeholder="Search flavors…"
                         oninput="filterVariants(<%- idx %>)"
                         onclick="event.stopPropagation()"
-                        style="width:100%;box-sizing:border-box;padding:7px 10px 7px 30px;font-size:12px;background:var(--card);border:1px solid var(--border);border-radius:7px;color:var(--text);outline:none">
+                        style="width:100%;box-sizing:border-box;padding:7px 10px 7px 30px;font-size:12px;background:var(--bg2);border:1px solid var(--border);border-radius:7px;color:var(--text);outline:none">
                     </div>
                   </div>
                   <table style="width:100%">
@@ -191,7 +191,7 @@
   <!-- Backdrop -->
   <div onclick="closeInvModal()" style="position:absolute;inset:0;background:rgba(20,16,13,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)"></div>
   <!-- Card -->
-  <div style="position:relative;background:var(--card);border-radius:18px;width:min(520px,100%);max-height:82vh;display:flex;flex-direction:column;
+  <div style="position:relative;background:var(--bg2);border-radius:18px;width:min(520px,100%);max-height:82vh;display:flex;flex-direction:column;
               box-shadow:0 24px 80px rgba(0,0,0,.55),0 0 0 1px rgba(217,119,87,.18);
               animation:modalIn .22s cubic-bezier(.34,1.2,.64,1)">
     <!-- Header -->
@@ -244,7 +244,7 @@
 }
 .inv-whs { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:0 0 20px; }
 .inv-wh { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:14px 16px; border-radius:12px; border:1.5px solid var(--border);
-          background:var(--card); color:var(--text); cursor:pointer; text-align:left; font:inherit; transition:border-color .15s, background .15s; }
+          background:var(--bg2); color:var(--text); cursor:pointer; text-align:left; font:inherit; transition:border-color .15s, background .15s; }
 .inv-wh:hover { border-color:rgba(217,119,87,.5); }
 .inv-wh.on { border-color:var(--accent); background:rgba(217,119,87,.08); }
 .inv-wh-name { font-size:12px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; }
@@ -260,7 +260,7 @@
 #invDetail { position:fixed; inset:0; z-index:2100; background:rgba(20,16,13,.72); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
              display:flex; align-items:flex-start; justify-content:center; padding:28px 16px; overflow-y:auto; box-sizing:border-box; }
 #invDetail[hidden] { display:none; }
-.invd-box { background:var(--card); border-radius:18px; width:100%; max-width:1050px; box-shadow:0 24px 80px rgba(0,0,0,.55),0 0 0 1px rgba(217,119,87,.18);
+.invd-box { background:var(--bg2); border-radius:18px; width:100%; max-width:1050px; box-shadow:0 24px 80px rgba(0,0,0,.55),0 0 0 1px rgba(217,119,87,.18);
             animation:modalIn .22s cubic-bezier(.34,1.2,.64,1); }
 .invd-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:20px 22px 14px; border-bottom:1px solid var(--border); }
 .invd-title { font-size:17px; font-weight:700; }
@@ -282,10 +282,12 @@
 .invd-filters { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-left:auto; font-weight:600; }
 .invd-filters input, .invd-filters select { padding:6px 9px; border-radius:8px; border:1px solid var(--border); background:var(--bg2); color:var(--text); font-size:12px; }
 .invd-filters button { padding:6px 12px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
-.invd-chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
-.invd-chip { font-size:11.5px; padding:4px 10px; border-radius:999px; background:var(--bg3); border:1px solid var(--border); color:var(--text2); }
+.invd-totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:12px; }
+.invd-total { background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:9px 13px; }
+.invd-total span { display:block; font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; font-weight:700; }
+.invd-total b { font-size:17px; }
 .invd-scroll { max-height:420px; overflow:auto; border:1px solid var(--border); border-radius:10px; }
-.invd-scroll thead th { position:sticky; top:0; background:var(--card); }
+.invd-scroll thead th { position:sticky; top:0; background:var(--bg2); }
 @media (max-width: 760px) { .inv-hide-sm { display:none; } .inv-detail-btn { margin-left:6px; } }
 </style>
 
@@ -404,10 +406,12 @@ function toggleMute(btn, baseName, currentlyMuted) {
 var ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
 function fmt(v) { return Math.round(v || 0).toLocaleString('en-US'); }
-var _detail = null;   // { id | model, title, from, to, warehouse }
+var _detail = null;   // { id | model, title, month, warehouse }
+var MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+function monthName(ym) { var p = ym.split('-'); return MONTH_NAMES[+p[1] - 1] + ' ' + p[0]; }
 
 function openDetail(q) {
-  _detail = { id: q.id || null, model: q.model || null, title: q.title, from: '', to: '', warehouse: '' };
+  _detail = { id: q.id || null, model: q.model || null, title: q.title, month: '', warehouse: '' };
   document.getElementById('invdTitle').textContent = q.title;
   document.getElementById('invDetail').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -420,15 +424,14 @@ function closeDetail() {
   document.body.style.overflow = '';
 }
 function applyDetailFilters() {
-  _detail.from = document.getElementById('invdFrom').value;
-  _detail.to = document.getElementById('invdTo').value;
+  _detail.month = document.getElementById('invdMonth').value;
   _detail.warehouse = document.getElementById('invdWh').value;
   loadDetail();
 }
 function loadDetail() {
   var d = _detail;
   var qs = (d.id ? 'id=' + encodeURIComponent(d.id) : 'model=' + encodeURIComponent(d.model)) +
-    (d.from ? '&from=' + d.from : '') + (d.to ? '&to=' + d.to : '') + (d.warehouse ? '&warehouse=' + encodeURIComponent(d.warehouse) : '');
+    (d.month ? '&month=' + d.month : '') + (d.warehouse ? '&warehouse=' + encodeURIComponent(d.warehouse) : '');
   document.getElementById('invdSub').textContent = '';
   document.getElementById('invdBody').innerHTML =
     '<div style="text-align:center;padding:50px;color:var(--text2)"><i class="fas fa-spinner fa-spin"></i> Loading stock and history from MoySklad… the first time this can take up to a minute.</div>';
@@ -476,28 +479,36 @@ function renderDetail(data) {
   }).join('');
   if (d.warehouse && !data.warehouses.some(function (w) { return w.name === d.warehouse; }))
     whOpts += '<option selected>' + esc(d.warehouse) + '</option>';
-  html += '<div class="invd-sec"><i class="fas fa-clock-rotate-left"></i> Stock movements (in / out)' +
+  var monthOpts = '<option value="">All months (from the start)</option>' + (H.months || []).map(function (m) {
+    return '<option value="' + m + '"' + (m === d.month ? ' selected' : '') + '>' + monthName(m) + '</option>';
+  }).join('');
+  html += '<div class="invd-sec"><i class="fas fa-clock-rotate-left"></i> Stock history' +
     '<div class="invd-filters">' +
-      '<input type="date" id="invdFrom" value="' + esc(d.from) + '" aria-label="From"> – <input type="date" id="invdTo" value="' + esc(d.to) + '" aria-label="To">' +
-      '<select id="invdWh" aria-label="Warehouse">' + whOpts + '</select>' +
-      '<button type="button" onclick="applyDetailFilters()">Apply</button></div></div>';
-  html += '<div class="invd-chips"><span class="invd-chip">' + fmt(H.count) + ' movements</span>' +
-    '<span class="invd-chip">In <b class="invd-in">+' + fmt(H.totalIn) + '</b></span><span class="invd-chip">Out <b class="invd-out">−' + fmt(H.totalOut) + '</b></span>' +
-    H.byType.map(function (t) {
-      return '<span class="invd-chip">' + esc(t.label) + ': ' + (t.in ? '<b class="invd-in">+' + fmt(t.in) + '</b> ' : '') + (t.out ? '<b class="invd-out">−' + fmt(t.out) + '</b>' : '') + '</span>';
-    }).join('') + '</div>';
+      '<select id="invdMonth" aria-label="Month" onchange="applyDetailFilters()">' + monthOpts + '</select>' +
+      '<select id="invdWh" aria-label="Warehouse" onchange="applyDetailFilters()">' + whOpts + '</select></div></div>';
+  // Plain totals in pcs: what was dispatched, purchased, transferred, written off…
+  var PLAIN = { 'Shipment': 'Dispatched', 'Purchase receipt': 'Purchased', 'Stock-in': 'Stock-in', 'Transfer': 'Transferred', 'Write-off': 'Written off' };
+  var ORDER = ['Shipment', 'Purchase receipt', 'Stock-in', 'Transfer', 'Write-off'];
+  var types = H.byType.slice().sort(function (a, b) {
+    var ia = ORDER.indexOf(a.label), ib = ORDER.indexOf(b.label);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  html += '<div class="invd-totals">' + (types.length ? types.map(function (t) {
+    var pcs = t.label === 'Transfer' ? Math.max(t.in, t.out) : t.in + t.out;
+    return '<div class="invd-total"><span>' + esc(PLAIN[t.label] || t.label) + '</span><b>' + fmt(pcs) + ' pcs</b></div>';
+  }).join('') : '<div class="invd-total"><span>No movements</span><b>—</b></div>') + '</div>';
   var multi = data.kind === 'model';
   html += '<div class="invd-scroll"><table class="invd-tbl"><thead><tr><th>Date</th><th>Type</th><th>Document</th>' + (multi ? '<th>Flavour</th>' : '') +
-    '<th>Warehouse</th><th>Counterparty</th><th class="r">In</th><th class="r">Out</th><th class="r">Balance (all warehouses)</th></tr></thead><tbody>' +
+    '<th>Warehouse</th><th>Counterparty</th><th class="r">Pcs</th><th class="r">Stock after</th></tr></thead><tbody>' +
     (H.rows.length ? H.rows.map(function (m) {
       return '<tr><td>' + esc(m.date) + '</td><td>' + esc(m.label) + '</td><td>' +
         (m.link ? '<a href="' + esc(m.link) + '" target="_blank" rel="noopener" style="color:var(--accent)">' + esc(m.doc) + '</a>' : esc(m.doc)) + '</td>' +
         (multi ? '<td>' + esc(m.item) + '</td>' : '') + '<td>' + esc(m.warehouse) + '</td><td>' + esc(m.agent || '—') + '</td>' +
-        '<td class="r invd-in">' + (m.qty > 0 ? '+' + fmt(m.qty) : '') + '</td><td class="r invd-out">' + (m.qty < 0 ? '−' + fmt(-m.qty) : '') + '</td>' +
+        '<td class="r ' + (m.qty < 0 ? 'invd-out' : 'invd-in') + '">' + (m.qty < 0 ? '−' + fmt(-m.qty) : '+' + fmt(m.qty)) + '</td>' +
         '<td class="r">' + fmt(m.balance) + '</td></tr>';
-    }).join('') : '<tr><td colspan="' + (multi ? 9 : 8) + '" style="text-align:center;padding:24px;color:var(--text2)">No movements in this period</td></tr>') +
+    }).join('') : '<tr><td colspan="' + (multi ? 8 : 7) + '" style="text-align:center;padding:24px;color:var(--text2)">No movements in this period</td></tr>') +
     '</tbody></table></div>' +
-    (H.truncated ? '<div style="font-size:11.5px;color:var(--text2);margin-top:6px">Showing the latest ' + fmt(H.rows.length) + ' of ' + fmt(H.count) + ' — pick a date range to see older ones.</div>' : '');
+    (H.truncated ? '<div style="font-size:11.5px;color:var(--text2);margin-top:6px">Showing the latest ' + fmt(H.rows.length) + ' of ' + fmt(H.count) + ' — pick a month to see older ones.</div>' : '');
   document.getElementById('invdBody').innerHTML = html;
 }
 </script>

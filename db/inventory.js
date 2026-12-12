@@ -188,6 +188,7 @@ async function movementsFor(items, { from, to, warehouse, limit = 1500 } = {}) {
   const nameById = Object.fromEntries(items.map(i => [i.id, i.flavour || i.name]));
   let balance = 0;
   const withBal = all.map(m => { balance += m.qty; return { ...m, item: nameById[m.itemId], balance }; });
+  const months = [...new Set(withBal.map(m => m.date.slice(0, 7)).filter(Boolean))].sort().reverse();
   const rows = withBal.filter(m =>
     (!from || m.date.slice(0, 10) >= from) && (!to || m.date.slice(0, 10) <= to) &&
     (!warehouse || m.warehouse === warehouse));
@@ -198,7 +199,7 @@ async function movementsFor(items, { from, to, warehouse, limit = 1500 } = {}) {
     s.count++;
   });
   return {
-    count: rows.length, totalIn: rows.reduce((a, m) => a + Math.max(m.qty, 0), 0),
+    months, count: rows.length, totalIn: rows.reduce((a, m) => a + Math.max(m.qty, 0), 0),
     totalOut: rows.reduce((a, m) => a + Math.max(-m.qty, 0), 0),
     byType: Object.values(summary).sort((a, b) => (b.in + b.out) - (a.in + a.out)),
     rows: rows.reverse().slice(0, limit), truncated: rows.length > limit,

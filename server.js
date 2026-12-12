@@ -1669,11 +1669,13 @@ app.get('/inventory', async (req, res) => {
 });
 
 // One flavour (?id=) or one model (?model=): stock per warehouse and its
-// movement history (?from=&to= YYYY-MM-DD, ?warehouse=).
+// movement history (?month=YYYY-MM or ?from=&to= YYYY-MM-DD, ?warehouse=).
 app.get('/api/inventory/detail', async (req, res) => {
   try {
     const day = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d : null;
-    const opts = { from: day(req.query.from), to: day(req.query.to), warehouse: req.query.warehouse ? String(req.query.warehouse) : null };
+    const month = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? req.query.month : null;
+    const opts = { from: month ? month + '-01' : day(req.query.from), to: month ? month + '-31' : day(req.query.to),
+                   warehouse: req.query.warehouse ? String(req.query.warehouse) : null };
     const detail = req.query.id ? await inventory.itemDetail(String(req.query.id), opts)
       : req.query.model ? await inventory.modelDetail(String(req.query.model), opts) : null;
     if (!detail) return res.status(404).json({ ok: false, error: 'Item not found. Reload the page.' });
