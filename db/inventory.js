@@ -28,7 +28,7 @@ function swr(key, freshMs, staleMs, load) {
 }
 
 // At most MS_PARALLEL MoySklad calls at a time (the token is shared with the
-// sync), retrying a 429 or 5xx after a short wait.
+// sync), retrying a 429, a 5xx or a dropped/timed-out connection after a short wait.
 const MS_PARALLEL = 2;
 const MS_RETRIES = 6;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -43,7 +43,14 @@ async function msSlot(fn) {
 async function msGet(path, what) {
   const headers = { Authorization: 'Bearer ' + process.env.TOKEN, Accept: 'application/json;charset=utf-8' };
   for (let attempt = 0; ; attempt++) {
-    const r = await msSlot(() => fetch(MS_BASE + path, { headers, signal: AbortSignal.timeout(30000) }));
+    let r;
+    try {
+      r = await msSlot(() => fetch(MS_BASE + path, { headers, signal: AbortSignal.timeout(30000) }));
+    } catch (e) {
+      if (attempt >= MS_RETRIES) throw new Error(`MoySklad ${what}: ${e.message}`);
+      await sleep(Math.min(1000 * 2 ** attempt, 8000));
+      continue;
+    }
     if (r.ok) return r.json();
     if ((r.status === 429 || r.status >= 500) && attempt < MS_RETRIES) {
       const asked = Number(r.headers.get('x-lognex-retry-after')) || 0;
@@ -280,6 +287,57 @@ async function chatMovements({ search, from, to, warehouse, type } = {}) {
   };
 }
 
+// ── Upcoming stock (Dashboard) ─────────────────────────────────────────────
+// Purchase orders still to arrive: every order is listed until its status is
+// RECEIVED *and* a receiving is linked to it. Pcs still to come per line =
+// ordered − already received. Orders with no status whose goods are all
+// received (old orders from before statuses were set up) are left out.
+// Fresh 3 min, refreshed in the background.
+function upcomingStock() {
+  return swr('upcoming_stock', 3 * 60 * 1000, 60 * 60 * 1000, loadUpcomingStock);
+}
+async function loadUpcomingStock() {
+  const orders = await msAllRows('/entity/purchaseorder?expand=state,agent,store&order=moment,desc', 'purchase orders', 100);
+  const open = orders.filter(o => !((o.state && o.state.name === 'RECEIVED') && (o.supplies || []).length));
+  const list = [];
+  for (const o of open) {
+    const positions = await msAllRows(`/entity/purchaseorder/${o.id}/positions?expand=assortment`, 'purchase order lines');
+    const lines = positions.map(p => {
+      const name = (p.assortment && p.assortment.name) || '—';
+      const model = baseNameOf(name);
+      return { name, model, flavour: flavourOf(name, model), ordered: num(p.quantity), received: num(p.shipped),
+               pending: Math.max(num(p.quantity) - num(p.shipped), 0) };
+    });
+    const ordered = lines.reduce((a, l) => a + l.ordered, 0), received = lines.reduce((a, l) => a + l.received, 0);
+    const pending = lines.reduce((a, l) => a + l.pending, 0);
+    const status = (o.state && o.state.name) || null;
+    if (!status && pending === 0) continue;
+    const models = {};
+    lines.forEach(l => {
+      const m = (models[l.model] = models[l.model] || { model: l.model, ordered: 0, received: 0, pending: 0, flavours: [] });
+      m.ordered += l.ordered; m.received += l.received; m.pending += l.pending;
+      m.flavours.push({ name: l.flavour || l.name, ordered: l.ordered, received: l.received, pending: l.pending });
+    });
+    list.push({
+      id: o.id, name: o.name || '—', date: String(o.moment || '').slice(0, 10),
+      expected: o.deliveryPlannedMoment ? String(o.deliveryPlannedMoment).slice(0, 10) : null,
+      supplier: (o.agent && o.agent.name) || '—', warehouse: cleanStore(o.store && o.store.name),
+      status, receivings: (o.supplies || []).length, link: (o.meta && o.meta.uuidHref) || null,
+      ordered, received, pending,
+      models: Object.values(models).map(m => ({ ...m, flavours: m.flavours.sort((a, b) => b.pending - a.pending) }))
+        .sort((a, b) => b.pending - a.pending),
+    });
+  }
+  list.sort((a, b) => (a.expected || '9999').localeCompare(b.expected || '9999') || a.name.localeCompare(b.name));
+  const byModel = {};
+  list.forEach(o => o.models.forEach(m => { byModel[m.model] = (byModel[m.model] || 0) + m.pending; }));
+  return {
+    at: new Date().toISOString(), orders: list,
+    totalPending: list.reduce((a, o) => a + o.pending, 0),
+    models: Object.entries(byModel).map(([model, pending]) => ({ model, pending })).sort((a, b) => b.pending - a.pending),
+  };
+}
+
 // Keeps the stock snapshot warm (every call) and the movement history of
 // every model warm (each refreshes itself once older than 10 min).
 let _warming = false;
@@ -287,6 +345,7 @@ async function warmCaches() {
   if (_warming) return;
   _warming = true;
   try {
+    await upcomingStock().catch(e => console.error('[inventory] warm-up:', e.message));
     const snap = await stockSnapshot();
     const products = [...new Set(snap.items.map(i => i.productId).filter(Boolean))];
     for (const p of products) {
@@ -296,4 +355,4 @@ async function warmCaches() {
   finally { _warming = false; }
 }
 
-module.exports = { stockSnapshot, itemDetail, modelDetail, chatStock, chatMovements, warmCaches, baseNameOf };
+module.exports = { stockSnapshot, itemDetail, modelDetail, chatStock, chatMovements, upcomingStock, warmCaches, baseNameOf };
