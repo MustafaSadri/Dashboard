@@ -71,41 +71,6 @@
       </a>
     </div>
 
-    <!-- UPCOMING STOCK (open purchase orders) — filled in by loadUpcomingStock() -->
-    <div class="card" id="upcomingCard" style="margin-bottom:20px">
-      <div class="card-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <i class="fas fa-truck-ramp-box"></i> Upcoming Stock
-        <span id="upcomingSummary" style="font-size:11px;color:var(--text2);font-weight:400;text-transform:none;letter-spacing:normal"></span>
-      </div>
-      <div id="upcomingBody"><div style="padding:14px;color:var(--text2);font-size:13px"><i class="fas fa-spinner fa-spin"></i> Loading purchase orders…</div></div>
-    </div>
-    <style>
-      .up-po { border:1px solid var(--border); border-radius:10px; margin-top:10px; overflow:hidden; }
-      .up-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:11px 14px; cursor:pointer; }
-      .up-head:hover { background:rgba(217,119,87,.05); }
-      .up-head .chev { font-size:10px; color:var(--text2); transition:transform .2s; }
-      .up-po.open .up-head .chev { transform:rotate(90deg); }
-      .up-no { font-weight:700; }
-      .up-meta { font-size:12px; color:var(--text2); }
-      .up-pcs { margin-left:auto; font-weight:800; font-size:16px; white-space:nowrap; }
-      .up-status { font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:8px; background:rgba(64,160,255,.13); color:#2f8de4; }
-      .up-status.part { background:rgba(240,180,41,.15); color:#c9930b; }
-      .up-status.done { background:rgba(79,174,138,.14); color:var(--accent2); }
-      .up-due { font-size:11px; font-weight:700; padding:2px 8px; border-radius:8px; background:var(--bg3); color:var(--text2); }
-      .up-due.late { background:rgba(229,72,77,.12); color:var(--danger); }
-      .up-detail { display:none; padding:4px 14px 12px; border-top:1px solid var(--border); background:var(--bg); }
-      .up-po.open .up-detail { display:block; }
-      .up-tbl { width:100%; border-collapse:collapse; font-size:12.5px; }
-      .up-tbl th { font-size:10px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; padding:7px 8px; text-align:left; border-bottom:1px solid var(--border); }
-      .up-tbl td { padding:6px 8px; border-bottom:1px solid rgba(217,119,87,.06); }
-      .up-tbl .r { text-align:right; }
-      .up-tbl tr.model td { font-weight:700; background:rgba(217,119,87,.05); }
-      .up-models { display:flex; gap:8px; flex-wrap:wrap; }
-      .up-model { font-size:12px; padding:5px 11px; border-radius:999px; background:var(--bg3); border:1px solid var(--border); }
-      .up-model b { margin-left:4px; }
-      .up-note { font-size:11.5px; color:#c9930b; padding:6px 0 0; }
-    </style>
-
     <!-- ORDERS CHART – full width -->
     <div class="card" style="margin-bottom:20px">
       <div class="card-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -152,6 +117,41 @@
         </a>
       </div>
     </div>
+
+    <!-- UPCOMING STOCK (open purchase orders) — filled in by loadUpcomingStock() -->
+    <div class="card" id="upcomingCard" style="margin-bottom:20px">
+      <div class="card-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <i class="fas fa-truck-ramp-box"></i> Upcoming Stock
+        <span id="upcomingSummary" style="font-size:11px;color:var(--text2);font-weight:400;text-transform:none;letter-spacing:normal"></span>
+      </div>
+      <div id="upcomingBody"><div style="padding:14px;color:var(--text2);font-size:13px"><i class="fas fa-spinner fa-spin"></i> Loading purchase orders…</div></div>
+    </div>
+    <style>
+      .up-po { border:1px solid var(--border); border-radius:10px; margin-top:10px; overflow:hidden; }
+      .up-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:11px 14px; cursor:pointer; }
+      .up-head:hover { background:rgba(217,119,87,.05); }
+      .up-head .chev { font-size:10px; color:var(--text2); transition:transform .2s; }
+      .up-po.open .up-head .chev { transform:rotate(90deg); }
+      .up-no { font-weight:700; }
+      .up-meta { font-size:12px; color:var(--text2); }
+      .up-pcs { margin-left:auto; font-weight:800; font-size:16px; white-space:nowrap; }
+      .up-status { font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:8px; background:rgba(64,160,255,.13); color:#2f8de4; }
+      .up-status.part { background:rgba(240,180,41,.15); color:#c9930b; }
+      .up-status.done { background:rgba(79,174,138,.14); color:var(--accent2); }
+      .up-due { font-size:11px; font-weight:700; padding:2px 8px; border-radius:8px; background:var(--bg3); color:var(--text2); }
+      .up-due.late { background:rgba(229,72,77,.12); color:var(--danger); }
+      .up-detail { display:none; padding:4px 14px 12px; border-top:1px solid var(--border); background:var(--bg); }
+      .up-po.open .up-detail { display:block; }
+      .up-tbl { width:100%; border-collapse:collapse; font-size:12.5px; }
+      .up-tbl th { font-size:10px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; padding:7px 8px; text-align:left; border-bottom:1px solid var(--border); }
+      .up-tbl td { padding:6px 8px; border-bottom:1px solid rgba(217,119,87,.06); }
+      .up-tbl .r { text-align:right; }
+      .up-tbl tr.model td { font-weight:700; background:rgba(217,119,87,.05); }
+      .up-models { display:flex; gap:8px; flex-wrap:wrap; }
+      .up-model { font-size:12px; padding:5px 11px; border-radius:999px; background:var(--bg3); border:1px solid var(--border); }
+      .up-model b { margin-left:4px; }
+      .up-note { font-size:11.5px; color:#c9930b; padding:6px 0 0; }
+    </style>
 
     <!-- TABLES ROW -->
     <div class="grid-2">
@@ -223,9 +223,9 @@
     html += d.orders.map(function (o) {
       var st = o.status || 'No status', cls = /PARTIAL/i.test(st) ? ' part' : /RECEIVED/i.test(st) ? ' done' : '';
       var rows = o.models.map(function (m) {
-        return '<tr class="model"><td>' + esc(m.model) + '</td><td class="r">' + n(m.ordered) + '</td><td class="r">' + n(m.received) + '</td><td class="r">' + n(m.pending) + '</td></tr>' +
+        return '<tr class="model"><td>' + esc(m.model) + '</td><td class="r">' + n(m.ordered) + '</td></tr>' +
           m.flavours.map(function (f) {
-            return '<tr><td style="padding-left:22px">' + esc(f.name) + '</td><td class="r">' + n(f.ordered) + '</td><td class="r">' + n(f.received) + '</td><td class="r"><b>' + n(f.pending) + '</b></td></tr>';
+            return '<tr><td style="padding-left:22px">' + esc(f.name) + '</td><td class="r">' + n(f.ordered) + '</td></tr>';
           }).join('');
       }).join('');
       var note = o.pending === 0 ? '<div class="up-note"><i class="fas fa-circle-info"></i> All pcs received — change the status to RECEIVED in MoySklad' + (o.receivings ? '' : ' and link the receiving') + '.</div>'
@@ -235,7 +235,7 @@
         '<span class="up-meta">' + esc(o.supplier) + ' · ordered ' + esc(day(o.date)) + ' · ' + esc(o.warehouse) + '</span>' +
         '<span class="up-status' + cls + '">' + esc(st) + '</span>' + due(o.expected) +
         '<span class="up-pcs">' + n(o.pending) + ' pcs</span></div>' +
-        '<div class="up-detail"><div class="table-wrap"><table class="up-tbl"><thead><tr><th>Model / flavour</th><th class="r">Ordered</th><th class="r">Received</th><th class="r">To come</th></tr></thead><tbody>' +
+        '<div class="up-detail"><div class="table-wrap"><table class="up-tbl"><thead><tr><th>Model / flavour</th><th class="r">Ordered</th></tr></thead><tbody>' +
         rows + '</tbody></table></div>' + note +
         (o.link ? '<div style="margin-top:8px"><a href="' + esc(o.link) + '" target="_blank" rel="noopener" style="font-size:12px;color:var(--accent)">Open in MoySklad <i class="fas fa-arrow-up-right-from-square" style="font-size:9px"></i></a></div>' : '') +
         '</div></div>';
