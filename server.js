@@ -1676,6 +1676,15 @@ app.get('/api/upcoming-stock', async (req, res) => {
   catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
+// Overdue payments for the Dashboard: sales orders past their planned payment
+// date ("План. дата оплаты") and not fully paid (db/overdue.js). Loaded by the
+// page after it renders.
+const { overduePayments } = require('./db/overdue');
+app.get('/api/overdue-payments', async (req, res) => {
+  try { res.json({ ok: true, ...(await overduePayments()) }); }
+  catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
 // One flavour (?id=) or one model (?model=): stock per warehouse and its
 // movement history (?month=YYYY-MM or ?from=&to= YYYY-MM-DD, ?warehouse=).
 app.get('/api/inventory/detail', async (req, res) => {

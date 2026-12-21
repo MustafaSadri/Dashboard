@@ -355,4 +355,6 @@ async function warmCaches() {
   finally { _warming = false; }
 }
 
-module.exports = { stockSnapshot, itemDetail, modelDetail, chatStock, chatMovements, upcomingStock, warmCaches, baseNameOf };
+module.exports = { stockSnapshot, itemDetail, modelDetail, chatStock, chatMovements, upcomingStock, warmCaches, baseNameOf,
+  // shared MoySklad helpers (queue + retry, cache) — used by db/overdue.js
+  swr, msGet, msAllRows };

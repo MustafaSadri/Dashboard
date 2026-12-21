@@ -36,6 +36,54 @@
       </div>
     </div>
 
+    <!-- OVERDUE PAYMENTS POPUP (filled in by the overdue script below) -->
+    <div id="overdueModal" hidden onclick="if (event.target === this) closeOverdue()">
+      <div class="od-box">
+        <div class="od-head">
+          <div>
+            <div class="od-title"><i class="fas fa-hourglass-end"></i> Overdue Payments</div>
+            <div class="od-sub" id="odSub"></div>
+          </div>
+          <button type="button" class="od-x" onclick="closeOverdue()" title="Close"><i class="fas fa-xmark"></i></button>
+        </div>
+        <div class="od-body" id="odBody"></div>
+      </div>
+    </div>
+    <style>
+      #overdueModal { position:fixed; inset:0; z-index:9999; background:rgba(20,16,13,.72); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+                      display:flex; align-items:flex-start; justify-content:center; padding:28px 16px; overflow-y:auto; box-sizing:border-box; }
+      #overdueModal[hidden] { display:none; }
+      .od-box { background:var(--bg2); border-radius:16px; width:100%; max-width:1180px; box-shadow:0 24px 80px rgba(0,0,0,.5),0 0 0 1px rgba(217,119,87,.18); }
+      .od-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:18px 22px 14px; border-bottom:1px solid var(--border); }
+      .od-title { font-size:17px; font-weight:700; } .od-title i { color:var(--danger); margin-right:6px; }
+      .od-sub { font-size:12px; color:var(--text2); margin-top:4px; }
+      .od-x { background:rgba(217,119,87,.1); border:none; color:var(--text2); cursor:pointer; font-size:14px; width:32px; height:32px; border-radius:8px; flex:none; }
+      .od-body { padding:16px 22px 22px; }
+      .od-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:16px; }
+      .od-stat { background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:10px 14px; }
+      .od-stat span { display:block; font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; font-weight:700; }
+      .od-stat b { font-size:19px; } .od-stat small { display:block; font-size:11.5px; color:var(--text2); margin-top:2px; }
+      .od-stat.red b { color:var(--danger); } .od-stat.amber b { color:#c9930b; }
+      .od-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+      .od-tab { padding:6px 14px; border-radius:999px; border:1.5px solid var(--border); background:transparent; color:var(--text2); font-size:12px; font-weight:700; cursor:pointer; }
+      .od-tab.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+      .od-search { margin-left:auto; padding:7px 10px; border-radius:8px; border:1px solid var(--border); background:var(--bg2); color:var(--text); font-size:12px; min-width:220px; }
+      .od-scroll { max-height:60vh; overflow:auto; border:1px solid var(--border); border-radius:10px; }
+      .od-tbl { width:100%; border-collapse:collapse; font-size:12.5px; }
+      .od-tbl th { position:sticky; top:0; background:var(--bg2); font-size:10.5px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; padding:8px 10px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
+      .od-tbl td { padding:8px 10px; border-bottom:1px solid rgba(217,119,87,.07); white-space:nowrap; }
+      .od-tbl .r { text-align:right; }
+      .od-tbl tfoot td { position:sticky; bottom:0; background:var(--bg2); font-weight:700; border-top:2px solid var(--border); }
+      .od-late { display:inline-block; min-width:64px; text-align:center; font-size:11px; font-weight:800; padding:3px 8px; border-radius:8px; }
+      .od-late.l1 { background:rgba(240,180,41,.16); color:#c9930b; }
+      .od-late.l2 { background:rgba(229,120,60,.16); color:#d9692e; }
+      .od-late.l3 { background:rgba(229,72,77,.15); color:var(--danger); }
+      .od-late.l0 { background:rgba(64,160,255,.13); color:#2f8de4; }
+      .od-cust { font-weight:600; } .od-dim { color:var(--text2); font-size:11.5px; }
+      .od-out { font-weight:800; color:var(--danger); }
+      .od-sec { font-size:13px; font-weight:700; margin:18px 0 8px; }
+    </style>
+
     <!-- STAT CARDS -->
     <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
       <a href="/shipments" style="text-decoration:none">
@@ -61,14 +109,12 @@
         <i class="fas fa-shopping-cart stat-icon"></i>
       </div>
       </a>
-      <a href="/inventory" style="text-decoration:none">
-      <div class="stat-card warn" title="Click to see stock alerts">
-        <div class="stat-label">Stock Alerts <i class="fas fa-arrow-up-right-from-square" style="font-size:9px;opacity:.6;margin-left:4px"></i></div>
-        <div class="stat-value"><%- lowStock + outStock %></div>
-        <div class="stat-sub"><%- outStock %> out · <%- lowStock %> low · <%- totalSKU %> total SKUs</div>
-        <i class="fas fa-boxes-stacked stat-icon"></i>
+      <div class="stat-card danger" id="overdueCard" style="cursor:pointer" title="Click to see overdue payments" onclick="openOverdue()">
+        <div class="stat-label">Overdue Payments <i class="fas fa-up-right-and-down-left-from-center" style="font-size:9px;opacity:.6;margin-left:4px"></i></div>
+        <div class="stat-value" id="overdueValue"><i class="fas fa-spinner fa-spin" style="font-size:18px;opacity:.5"></i></div>
+        <div class="stat-sub" id="overdueSub">Checking planned payment dates…</div>
+        <i class="fas fa-hourglass-end stat-icon"></i>
       </div>
-      </a>
     </div>
 
     <!-- ORDERS CHART – full width -->
@@ -199,6 +245,79 @@
 <%- include('partials/foot') %>
 
 <script>
+// ── Overdue payments (card + popup) ─────────────────────────
+var _overdue = null, _odTab = 'orders';
+(function loadOverdue() {
+  fetch('/api/overdue-payments').then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.ok) throw new Error(d.error || 'Could not load');
+    _overdue = d;
+    var T = d.totals;
+    document.getElementById('overdueValue').textContent = odRub(T.outstanding, true);
+    document.getElementById('overdueSub').textContent = T.orders
+      ? T.orders + ' order' + (T.orders === 1 ? '' : 's') + ' · ' + T.customers + ' customer' + (T.customers === 1 ? '' : 's') + ' · oldest ' + T.maxDaysLate + ' day' + (T.maxDaysLate === 1 ? '' : 's') + ' late' +
+        (T.dueTodayOrders ? ' · ' + T.dueTodayOrders + ' due today' : '')
+      : 'No overdue payments' + (T.dueTodayOrders ? ' · ' + T.dueTodayOrders + ' due today' : '');
+  }).catch(function (e) {
+    document.getElementById('overdueValue').textContent = '—';
+    document.getElementById('overdueSub').textContent = 'Could not load: ' + e.message;
+  });
+})();
+function odEsc(s) { var M = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }; return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return M[c]; }); }
+function odRub(n, short) {
+  if (short) { var a = Math.abs(n); if (a >= 1e6) return '₽' + (n / 1e6).toFixed(2) + ' M'; if (a >= 1e3) return '₽' + Math.round(n / 1e3) + 'K'; }
+  return '₽' + Math.round(n || 0).toLocaleString('en-US');
+}
+function odDay(d) { if (!d) return '—'; var p = d.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+function odLate(days) {
+  if (days <= 0) return '<span class="od-late l0">Due today</span>';
+  return '<span class="od-late ' + (days > 30 ? 'l3' : days > 7 ? 'l2' : 'l1') + '">' + days + ' day' + (days === 1 ? '' : 's') + ' late</span>';
+}
+function openOverdue() {
+  var m = document.getElementById('overdueModal');
+  m.hidden = false; document.body.style.overflow = 'hidden';
+  if (!_overdue) { document.getElementById('odBody').innerHTML = '<div style="padding:40px;text-align:center;color:var(--text2)"><i class="fas fa-spinner fa-spin"></i> Loading…</div>'; setTimeout(function () { if (!m.hidden) openOverdue(); }, 1500); return; }
+  renderOverdue();
+}
+function closeOverdue() { var m = document.getElementById('overdueModal'); if (m.hidden) return; m.hidden = true; document.body.style.overflow = ''; }
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeOverdue(); });
+function setOdTab(t) { _odTab = t; renderOverdue(); }
+function renderOverdue() {
+  var d = _overdue, T = d.totals, raw = (document.getElementById('odSearch') || {}).value || '', q = raw.toLowerCase().trim();
+  document.getElementById('odSub').textContent = 'Sales orders past their planned payment date (План. дата оплаты) and not fully paid · as of ' + odDay(d.today);
+  var html = '<div class="od-stats">' +
+    '<div class="od-stat red"><span>Overdue</span><b>' + odRub(T.outstanding) + '</b><small>' + T.orders + ' orders · ' + T.customers + ' customers</small></div>' +
+    d.buckets.map(function (b, i) { return '<div class="od-stat' + (i === 0 ? ' amber' : ' red') + '"><span>' + odEsc(b.label) + '</span><b>' + odRub(b.amount) + '</b><small>' + b.orders + ' order' + (b.orders === 1 ? '' : 's') + '</small></div>'; }).join('') +
+    '<div class="od-stat"><span>Due today</span><b>' + odRub(T.dueTodayAmount) + '</b><small>' + T.dueTodayOrders + ' order' + (T.dueTodayOrders === 1 ? '' : 's') + ' · not late yet</small></div></div>';
+  html += '<div class="od-tools">' +
+    '<button type="button" class="od-tab' + (_odTab === 'orders' ? ' on' : '') + '" onclick="setOdTab(\'orders\')">By order</button>' +
+    '<button type="button" class="od-tab' + (_odTab === 'customers' ? ' on' : '') + '" onclick="setOdTab(\'customers\')">By customer</button>' +
+    '<input id="odSearch" class="od-search" placeholder="Search customer, order or salesman…" value="' + odEsc(raw) + '" oninput="renderOverdue(); var i=document.getElementById(\'odSearch\'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);"></div>';
+  var match = function (s) { return !q || s.toLowerCase().indexOf(q) >= 0; };
+  if (_odTab === 'customers') {
+    var cs = d.customers.filter(function (c) { return match(c.customer); });
+    html += '<div class="od-scroll"><table class="od-tbl"><thead><tr><th>Customer</th><th class="r">Overdue orders</th><th>Oldest</th><th class="r">Outstanding</th></tr></thead><tbody>' +
+      (cs.length ? cs.map(function (c) {
+        return '<tr style="cursor:pointer" onclick="var i=document.getElementById(\'odSearch\'); _odTab=\'orders\'; i.value=this.dataset.c; renderOverdue();" data-c="' + odEsc(c.customer) + '"><td class="od-cust">' + odEsc(c.customer) + '</td><td class="r">' + c.orders + '</td><td>' + odLate(c.maxDaysLate) + '</td><td class="r od-out">' + odRub(c.outstanding) + '</td></tr>';
+      }).join('') : '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text2)">Nothing found</td></tr>') +
+      '</tbody><tfoot><tr><td>Total</td><td class="r">' + cs.reduce(function (a, c) { return a + c.orders; }, 0) + '</td><td></td><td class="r">' + odRub(cs.reduce(function (a, c) { return a + c.outstanding; }, 0)) + '</td></tr></tfoot></table></div>';
+  } else {
+    var rows = d.overdue.concat(d.dueToday).filter(function (r) { return match(r.customer + ' ' + r.order + ' ' + r.salesman); });
+    html += '<div class="od-scroll"><table class="od-tbl"><thead><tr><th>Order</th><th>Customer</th><th>Salesman</th><th>Ordered</th><th>Shipped</th><th>Payment due</th><th>Late</th>' +
+      '<th class="r">Order total</th><th class="r">Paid</th><th class="r">Outstanding</th></tr></thead><tbody>' +
+      (rows.length ? rows.map(function (r) {
+        return '<tr><td>' + (r.link ? '<a href="' + odEsc(r.link) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">' + odEsc(r.order) + '</a>' : odEsc(r.order)) + '</td>' +
+          '<td class="od-cust">' + odEsc(r.customer) + '</td><td class="od-dim">' + odEsc(r.salesman) + '</td>' +
+          '<td>' + odDay(r.ordered) + '</td><td>' + (r.shipped ? odDay(r.shipped) : '<span class="od-dim">Not shipped</span>') + '</td>' +
+          '<td><b>' + odDay(r.due) + '</b></td><td>' + odLate(r.daysLate) + '</td>' +
+          '<td class="r">' + odRub(r.total) + '</td><td class="r">' + (r.paid ? odRub(r.paid) : '<span class="od-dim">0</span>') +
+          (r.returned ? '<div class="od-dim">returned ' + odRub(r.returned) + '</div>' : '') + '</td>' +
+          '<td class="r od-out">' + odRub(r.outstanding) + '</td></tr>';
+      }).join('') : '<tr><td colspan="10" style="text-align:center;padding:24px;color:var(--text2)">Nothing found</td></tr>') +
+      '</tbody><tfoot><tr><td colspan="9">Total' + (rows.some(function (r) { return r.daysLate <= 0; }) ? ' (incl. due today)' : '') + '</td><td class="r">' + odRub(rows.reduce(function (a, r) { return a + r.outstanding; }, 0)) + '</td></tr></tfoot></table></div>';
+  }
+  document.getElementById('odBody').innerHTML = html;
+}
+
 // ── Upcoming stock (open purchase orders) ──────────────────
 (function loadUpcomingStock() {
   var ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
