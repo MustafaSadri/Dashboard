@@ -82,6 +82,14 @@
       .od-cust { font-weight:600; } .od-dim { color:var(--text2); font-size:11.5px; }
       .od-out { font-weight:800; color:var(--danger); }
       .od-sec { font-size:13px; font-weight:700; margin:18px 0 8px; }
+      .od-click { cursor:pointer; transition:border-color .15s, box-shadow .15s; }
+      .od-click:hover { border-color:rgba(217,119,87,.55); }
+      .od-click.on { border-color:var(--accent); box-shadow:0 0 0 2px rgba(217,119,87,.35); }
+      .od-filter { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; padding:5px 6px 5px 12px; border-radius:999px; background:rgba(217,119,87,.13); color:var(--accent); }
+      .od-filter button { background:none; border:none; color:inherit; cursor:pointer; padding:0 4px; }
+      .od-dl { padding:7px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg3); color:var(--text); font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+      .od-dl:hover { border-color:var(--accent); color:var(--accent); }
+      .od-dl .fa-file-excel { color:#1d7a45; } .od-dl .fa-file-pdf { color:#d9473b; }
     </style>
 
     <!-- STAT CARDS -->
@@ -246,7 +254,7 @@
 
 <script>
 // ── Overdue payments (card + popup) ─────────────────────────
-var _overdue = null, _odTab = 'orders';
+var _overdue = null, _odTab = 'orders', _odFilter = 'all';
 (function loadOverdue() {
   fetch('/api/overdue-payments').then(function (r) { return r.json(); }).then(function (d) {
     if (!d.ok) throw new Error(d.error || 'Could not load');
@@ -281,30 +289,64 @@ function openOverdue() {
 function closeOverdue() { var m = document.getElementById('overdueModal'); if (m.hidden) return; m.hidden = true; document.body.style.overflow = ''; }
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeOverdue(); });
 function setOdTab(t) { _odTab = t; renderOverdue(); }
+// Summary boxes double as filters; clicking the active one shows everything again.
+var OD_FILTERS = {
+  all:     { label: 'All (overdue + due today)', test: function () { return true; } },
+  overdue: { label: 'Overdue',            test: function (r) { return r.daysLate > 0; } },
+  b1:      { label: '1–7 days late',      test: function (r) { return r.daysLate >= 1 && r.daysLate <= 7; } },
+  b2:      { label: '8–30 days late',     test: function (r) { return r.daysLate >= 8 && r.daysLate <= 30; } },
+  b3:      { label: 'Over 30 days late',  test: function (r) { return r.daysLate > 30; } },
+  today:   { label: 'Due today',          test: function (r) { return r.daysLate <= 0; } },
+};
+function setOdFilter(f) { _odFilter = _odFilter === f ? 'all' : f; renderOverdue(); }
+
+// Rows (and the per-customer view of them) for the current filter + search.
+function odView() {
+  var d = _overdue, el = document.getElementById('odSearch');
+  var raw = el ? el.value : '', q = raw.toLowerCase().trim(), F = OD_FILTERS[_odFilter];
+  var rows = d.overdue.concat(d.dueToday).filter(function (r) {
+    return F.test(r) && (!q || (r.customer + ' ' + r.order + ' ' + r.salesman).toLowerCase().indexOf(q) >= 0);
+  });
+  var cmap = {};
+  rows.forEach(function (r) {
+    var c = (cmap[r.customer] = cmap[r.customer] || { customer: r.customer, orders: 0, outstanding: 0, maxDaysLate: 0 });
+    c.orders++; c.outstanding += r.outstanding; c.maxDaysLate = Math.max(c.maxDaysLate, r.daysLate);
+  });
+  var customers = Object.keys(cmap).map(function (k) { return cmap[k]; }).sort(function (a, b) { return b.outstanding - a.outstanding; });
+  return { raw: raw, q: q, rows: rows, customers: customers, total: rows.reduce(function (a, r) { return a + r.outstanding; }, 0) };
+}
+
 function renderOverdue() {
-  var d = _overdue, T = d.totals, raw = (document.getElementById('odSearch') || {}).value || '', q = raw.toLowerCase().trim();
+  var d = _overdue, T = d.totals, v = odView();
   document.getElementById('odSub').textContent = 'Sales orders past their planned payment date (План. дата оплаты) and not fully paid · as of ' + odDay(d.today);
+  var box = function (key, cls, label, amount, sub) {
+    return '<div class="od-stat od-click' + cls + (_odFilter === key ? ' on' : '') + '" onclick="setOdFilter(\'' + key + '\')" title="Show only: ' + odEsc(label) + '">' +
+      '<span>' + odEsc(label) + '</span><b>' + odRub(amount) + '</b><small>' + sub + '</small></div>';
+  };
   var html = '<div class="od-stats">' +
-    '<div class="od-stat red"><span>Overdue</span><b>' + odRub(T.outstanding) + '</b><small>' + T.orders + ' orders · ' + T.customers + ' customers</small></div>' +
-    d.buckets.map(function (b, i) { return '<div class="od-stat' + (i === 0 ? ' amber' : ' red') + '"><span>' + odEsc(b.label) + '</span><b>' + odRub(b.amount) + '</b><small>' + b.orders + ' order' + (b.orders === 1 ? '' : 's') + '</small></div>'; }).join('') +
-    '<div class="od-stat"><span>Due today</span><b>' + odRub(T.dueTodayAmount) + '</b><small>' + T.dueTodayOrders + ' order' + (T.dueTodayOrders === 1 ? '' : 's') + ' · not late yet</small></div></div>';
+    box('overdue', ' red', 'Overdue', T.outstanding, T.orders + ' orders · ' + T.customers + ' customers') +
+    ['b1', 'b2', 'b3'].map(function (k, i) {
+      var b = d.buckets[i];
+      return box(k, i === 0 ? ' amber' : ' red', b.label, b.amount, b.orders + ' order' + (b.orders === 1 ? '' : 's'));
+    }).join('') +
+    box('today', '', 'Due today', T.dueTodayAmount, T.dueTodayOrders + ' order' + (T.dueTodayOrders === 1 ? '' : 's') + ' · not late yet') + '</div>';
   html += '<div class="od-tools">' +
     '<button type="button" class="od-tab' + (_odTab === 'orders' ? ' on' : '') + '" onclick="setOdTab(\'orders\')">By order</button>' +
     '<button type="button" class="od-tab' + (_odTab === 'customers' ? ' on' : '') + '" onclick="setOdTab(\'customers\')">By customer</button>' +
-    '<input id="odSearch" class="od-search" placeholder="Search customer, order or salesman…" value="' + odEsc(raw) + '" oninput="renderOverdue(); var i=document.getElementById(\'odSearch\'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);"></div>';
-  var match = function (s) { return !q || s.toLowerCase().indexOf(q) >= 0; };
+    (_odFilter !== 'all' ? '<span class="od-filter">' + odEsc(OD_FILTERS[_odFilter].label) + ' <button type="button" onclick="setOdFilter(\'all\')" title="Show all"><i class="fas fa-xmark"></i></button></span>' : '') +
+    '<input id="odSearch" class="od-search" placeholder="Search customer, order or salesman…" value="' + odEsc(v.raw) + '" oninput="renderOverdue(); var i=document.getElementById(\'odSearch\'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);">' +
+    '<button type="button" class="od-dl" onclick="downloadOverdue(\'xlsx\')" title="Download as an Excel file"><i class="fas fa-file-excel"></i> Excel</button>' +
+    '<button type="button" class="od-dl" onclick="downloadOverdue(\'pdf\')" title="Download as a PDF"><i class="fas fa-file-pdf"></i> PDF</button></div>';
   if (_odTab === 'customers') {
-    var cs = d.customers.filter(function (c) { return match(c.customer); });
-    html += '<div class="od-scroll"><table class="od-tbl"><thead><tr><th>Customer</th><th class="r">Overdue orders</th><th>Oldest</th><th class="r">Outstanding</th></tr></thead><tbody>' +
-      (cs.length ? cs.map(function (c) {
+    html += '<div class="od-scroll"><table class="od-tbl"><thead><tr><th>Customer</th><th class="r">Orders</th><th>Oldest</th><th class="r">Outstanding</th></tr></thead><tbody>' +
+      (v.customers.length ? v.customers.map(function (c) {
         return '<tr style="cursor:pointer" onclick="var i=document.getElementById(\'odSearch\'); _odTab=\'orders\'; i.value=this.dataset.c; renderOverdue();" data-c="' + odEsc(c.customer) + '"><td class="od-cust">' + odEsc(c.customer) + '</td><td class="r">' + c.orders + '</td><td>' + odLate(c.maxDaysLate) + '</td><td class="r od-out">' + odRub(c.outstanding) + '</td></tr>';
       }).join('') : '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text2)">Nothing found</td></tr>') +
-      '</tbody><tfoot><tr><td>Total</td><td class="r">' + cs.reduce(function (a, c) { return a + c.orders; }, 0) + '</td><td></td><td class="r">' + odRub(cs.reduce(function (a, c) { return a + c.outstanding; }, 0)) + '</td></tr></tfoot></table></div>';
+      '</tbody><tfoot><tr><td>Total</td><td class="r">' + v.rows.length + '</td><td></td><td class="r">' + odRub(v.total) + '</td></tr></tfoot></table></div>';
   } else {
-    var rows = d.overdue.concat(d.dueToday).filter(function (r) { return match(r.customer + ' ' + r.order + ' ' + r.salesman); });
     html += '<div class="od-scroll"><table class="od-tbl"><thead><tr><th>Order</th><th>Customer</th><th>Salesman</th><th>Ordered</th><th>Shipped</th><th>Payment due</th><th>Late</th>' +
       '<th class="r">Order total</th><th class="r">Paid</th><th class="r">Outstanding</th></tr></thead><tbody>' +
-      (rows.length ? rows.map(function (r) {
+      (v.rows.length ? v.rows.map(function (r) {
         return '<tr><td>' + (r.link ? '<a href="' + odEsc(r.link) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">' + odEsc(r.order) + '</a>' : odEsc(r.order)) + '</td>' +
           '<td class="od-cust">' + odEsc(r.customer) + '</td><td class="od-dim">' + odEsc(r.salesman) + '</td>' +
           '<td>' + odDay(r.ordered) + '</td><td>' + (r.shipped ? odDay(r.shipped) : '<span class="od-dim">Not shipped</span>') + '</td>' +
@@ -313,9 +355,80 @@ function renderOverdue() {
           (r.returned ? '<div class="od-dim">returned ' + odRub(r.returned) + '</div>' : '') + '</td>' +
           '<td class="r od-out">' + odRub(r.outstanding) + '</td></tr>';
       }).join('') : '<tr><td colspan="10" style="text-align:center;padding:24px;color:var(--text2)">Nothing found</td></tr>') +
-      '</tbody><tfoot><tr><td colspan="9">Total' + (rows.some(function (r) { return r.daysLate <= 0; }) ? ' (incl. due today)' : '') + '</td><td class="r">' + odRub(rows.reduce(function (a, r) { return a + r.outstanding; }, 0)) + '</td></tr></tfoot></table></div>';
+      '</tbody><tfoot><tr><td colspan="9">Total' + (_odFilter === 'all' && v.rows.some(function (r) { return r.daysLate <= 0; }) ? ' (incl. due today)' : '') + '</td><td class="r">' + odRub(v.total) + '</td></tr></tfoot></table></div>';
   }
   document.getElementById('odBody').innerHTML = html;
+}
+
+// ── Downloads: what's on screen (filter, search and tab) as Excel or PDF ──
+function odLoadScript(src) {
+  return new Promise(function (resolve, reject) {
+    if (document.querySelector('script[src="' + src + '"]')) return resolve();
+    var s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = function () { reject(new Error('Could not load ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+function odFileBase() {
+  var f = _odFilter === 'all' ? '' : '-' + OD_FILTERS[_odFilter].label.replace(/[^A-Za-z0-9]+/g, '-').replace(/-+$/, '');
+  return 'overdue-payments-' + _overdue.today + f.toLowerCase() + (_odTab === 'customers' ? '-by-customer' : '');
+}
+function odTableData() {
+  var v = odView();
+  if (_odTab === 'customers') return {
+    head: ['Customer', 'Orders', 'Oldest (days late)', 'Outstanding ₽'],
+    body: v.customers.map(function (c) { return [c.customer, c.orders, c.maxDaysLate, Math.round(c.outstanding)]; }),
+    foot: ['Total', v.rows.length, '', Math.round(v.total)], money: [3],
+  };
+  return {
+    head: ['Order', 'Customer', 'Salesman', 'Ordered', 'Shipped', 'Payment due', 'Days late', 'Order total ₽', 'Paid ₽', 'Returned ₽', 'Outstanding ₽'],
+    body: v.rows.map(function (r) {
+      return [r.order, r.customer, r.salesman, r.ordered, r.shipped || 'Not shipped', r.due, r.daysLate > 0 ? r.daysLate : 'Due today',
+              Math.round(r.total), Math.round(r.paid), Math.round(r.returned), Math.round(r.outstanding)];
+    }),
+    foot: ['Total', '', '', '', '', '', '', '', '', '', Math.round(v.total)], money: [7, 8, 9, 10],
+  };
+}
+function downloadOverdue(kind) {
+  if (!_overdue) return;
+  var t = odTableData(), name = odFileBase();
+  var title = 'Overdue Payments — ' + odDay(_overdue.today) + (_odFilter === 'all' ? '' : ' — ' + OD_FILTERS[_odFilter].label);
+  if (kind === 'xlsx') {
+    odLoadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').then(function () {
+      var ws = XLSX.utils.aoa_to_sheet([[title], [], t.head].concat(t.body, [t.foot]));
+      ws['!cols'] = t.head.map(function (h, i) { return { wch: Math.max(10, h.length + 2, i === 1 ? 26 : 0) }; });
+      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Overdue');
+      XLSX.writeFile(wb, name + '.xlsx');
+    }).catch(function (e) { alert('Could not create the Excel file: ' + e.message); });
+    return;
+  }
+  // PDF: jsPDF's built-in fonts have no Cyrillic (or ₽), so embed DejaVu Sans
+  var base = 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/';
+  var font = function (f) {
+    return fetch(base + f).then(function (r) { if (!r.ok) throw new Error('font download failed'); return r.arrayBuffer(); }).then(function (buf) {
+      var b = new Uint8Array(buf), bin = '';
+      for (var i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+      return btoa(bin);
+    });
+  };
+  odLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')
+    .then(function () { return odLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'); })
+    .then(function () { return Promise.all([font('DejaVuSans.ttf'), font('DejaVuSans-Bold.ttf')]); })
+    .then(function (fonts) {
+      var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: _odTab === 'customers' ? 'portrait' : 'landscape' });
+      doc.addFileToVFS('DejaVuSans.ttf', fonts[0]); doc.addFont('DejaVuSans.ttf', 'DejaVu', 'normal');
+      doc.addFileToVFS('DejaVuSans-Bold.ttf', fonts[1]); doc.addFont('DejaVuSans-Bold.ttf', 'DejaVu', 'bold');
+      doc.setFont('DejaVu', 'bold'); doc.setFontSize(14); doc.text(title, 36, 40);
+      var money = function (row) { return row.map(function (c, i) { return t.money.indexOf(i) >= 0 && typeof c === 'number' ? c.toLocaleString('en-US') : c; }); };
+      var right = {}; t.money.concat(_odTab === 'customers' ? [1, 2] : [6]).forEach(function (i) { right[i] = { halign: 'right' }; });
+      doc.autoTable({
+        startY: 54, margin: { left: 36, right: 36 }, theme: 'grid',
+        head: [t.head], body: t.body.map(money), foot: [money(t.foot)], showFoot: 'lastPage',
+        styles: { font: 'DejaVu', fontSize: 8, cellPadding: 3.5 }, columnStyles: right,
+        headStyles: { font: 'DejaVu', fontStyle: 'bold', fillColor: [60, 60, 70], textColor: 255 },
+        footStyles: { font: 'DejaVu', fontStyle: 'bold', fillColor: [238, 238, 242], textColor: 20 },
+      });
+      doc.save(name + '.pdf');
+    }).catch(function (e) { alert('Could not create the PDF: ' + e.message); });
 }
 
 // ── Upcoming stock (open purchase orders) ──────────────────
