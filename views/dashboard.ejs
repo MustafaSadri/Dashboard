@@ -202,24 +202,24 @@
       .pay-custom { display:inline-flex; gap:6px; align-items:center; margin-left:auto; color:var(--text2); font-size:12px; }
       .pay-custom input { padding:5px 8px; border-radius:8px; border:1px solid var(--border); background:var(--bg2); color:var(--text); font-size:12px; }
       .pay-apply { padding:6px 12px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
-      .pay-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin-bottom:14px; }
-      .pay-tile { background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:11px 14px; }
-      .pay-tile span { display:block; font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; font-weight:700; }
-      .pay-tile b { font-size:20px; } .pay-tile small { display:block; font-size:11.5px; color:var(--text2); margin-top:2px; }
+      .pay-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:8px; margin-bottom:12px; }
+      .pay-tile { background:var(--bg3); border:1px solid var(--border); border-radius:9px; padding:8px 12px; }
+      .pay-tile span { display:block; font-size:10.5px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; font-weight:700; }
+      .pay-tile b { font-size:17px; } .pay-tile small { display:block; font-size:11px; color:var(--text2); margin-top:1px; }
       .pay-in { color:var(--accent2); } .pay-out { color:var(--danger); }
-      .pay-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:14px; margin-bottom:14px; }
+      .pay-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:12px; margin-bottom:12px; }
       @media (max-width: 900px) { .pay-grid { grid-template-columns:1fr; } .pay-custom { margin-left:0; } }
       .pay-sec { font-size:12px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:6px; }
-      .pay-tbl { width:100%; border-collapse:collapse; font-size:12.5px; }
-      .pay-tbl th { position:sticky; top:0; background:var(--bg2); font-size:10.5px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; padding:7px 9px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
-      .pay-tbl td { padding:7px 9px; border-bottom:1px solid rgba(217,119,87,.07); }
+      .pay-tbl { width:100%; border-collapse:collapse; font-size:12px; line-height:1.3; }
+      .pay-tbl th { position:sticky; top:0; background:var(--bg2); font-size:10px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; padding:5px 8px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
+      .pay-tbl td { padding:4px 8px; border-bottom:1px solid rgba(217,119,87,.07); vertical-align:middle; }
       .pay-tbl .r { text-align:right; white-space:nowrap; }
-      .pay-tbl tfoot td { font-weight:700; border-top:2px solid var(--border); }
+      .pay-tbl tfoot td { font-weight:700; border-top:2px solid var(--border); padding:6px 8px; }
       .pay-tbl tr.pick { cursor:pointer; } .pay-tbl tr.pick:hover td { background:rgba(217,119,87,.05); }
       .pay-tbl tr.sel td { background:rgba(217,119,87,.1); }
       .pay-box { border:1px solid var(--border); border-radius:10px; overflow:auto; }
-      .pay-days { max-height:230px; }
-      .pay-list { max-height:480px; }
+      .pay-days { max-height:200px; }
+      .pay-list { max-height:440px; }
       .pay-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
       .pay-tab { padding:6px 13px; border-radius:999px; border:1.5px solid var(--border); background:transparent; color:var(--text2); font-size:12px; font-weight:700; cursor:pointer; }
       .pay-tab.on { background:var(--accent); border-color:var(--accent); color:#fff; }
@@ -230,11 +230,11 @@
       .pay-badge { font-size:10px; font-weight:800; padding:2px 7px; border-radius:7px; white-space:nowrap; }
       .pay-badge.in { background:rgba(79,174,138,.15); color:var(--accent2); }
       .pay-badge.out { background:rgba(229,72,77,.13); color:var(--danger); }
-      .pay-office { font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:7px; background:var(--bg3); color:var(--text2); white-space:nowrap; }
+      .pay-office { font-size:10px; font-weight:700; padding:1px 6px; border-radius:6px; background:var(--bg3); color:var(--text2); white-space:nowrap; }
       .pay-office.berlin { background:rgba(64,160,255,.13); color:#2f8de4; }
       .pay-office.babylon { background:rgba(155,89,182,.15); color:#9b59b6; }
-      .pay-note { max-width:340px; white-space:normal; line-height:1.35; }
-      .pay-dim { color:var(--text2); font-size:11.5px; }
+      .pay-note { max-width:380px; white-space:normal; line-height:1.3; }
+      .pay-dim { color:var(--text2); font-size:11px; }
       .pay-cp { font-weight:600; }
       .pay-grid > div { min-width:0; }
       #paymentsCard { min-width:0; overflow:hidden; }
@@ -629,8 +629,8 @@ function odPdf(rep, name) {
       d.offices.map(function (o) {
         return '<tr class="pick' + (state.office === o.office ? ' sel' : '') + '" onclick="payFilter(\'office\', this.dataset.o)" data-o="' + esc(o.office) + '" title="Show only ' + esc(o.office) + '">' +
           '<td><span class="pay-office' + officeCls(o.office) + '">' + esc(o.office) + '</span></td>' +
-          '<td class="r pay-in">' + rub(o.in) + '<div class="pay-dim">' + o.inCount + ' payments</div></td>' +
-          '<td class="r pay-out">' + rub(o.out) + '<div class="pay-dim">' + o.outCount + ' payments</div></td>' +
+          '<td class="r pay-in">' + rub(o.in) + ' <span class="pay-dim">(' + o.inCount + ')</span></td>' +
+          '<td class="r pay-out">' + rub(o.out) + ' <span class="pay-dim">(' + o.outCount + ')</span></td>' +
           '<td class="r"><b>' + (o.net < 0 ? '−' : '') + rub(Math.abs(o.net)) + '</b></td></tr>';
       }).join('') +
       '</tbody><tfoot><tr><td>Total</td><td class="r pay-in">' + rub(T.in) + '</td><td class="r pay-out">' + rub(T.out) + '</td><td class="r">' + (T.net < 0 ? '−' : '') + rub(Math.abs(T.net)) + '</td></tr></tfoot></table></div></div>';
@@ -654,19 +654,18 @@ function odPdf(rep, name) {
   function renderList() {
     var rows = visible(), tin = 0, tout = 0;
     rows.forEach(function (p) { if (p.dir === 'in') tin += p.amount; else tout += p.amount; });
-    document.getElementById('payList').innerHTML = '<table class="pay-tbl"><thead><tr><th>Date</th><th>No.</th><th></th><th>Office</th><th>Counterparty</th><th>Comment / purpose</th><th>Owner</th><th class="r">Amount</th></tr></thead><tbody>' +
+    document.getElementById('payList').innerHTML = '<table class="pay-tbl"><thead><tr><th>Date</th><th>No.</th><th>Office</th><th>Counterparty</th><th>Comment / purpose</th><th>Owner</th><th class="r">Amount</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (p) {
         var note = [p.comment, p.purpose].filter(Boolean).map(esc).join('<br>') || '<span class="pay-dim">—</span>';
         if (p.expenseItem) note += '<div class="pay-dim">Expense: ' + esc(p.expenseItem) + '</div>';
-        return '<tr><td style="white-space:nowrap">' + esc(p.date.slice(8, 10) + '.' + p.date.slice(5, 7) + '.' + p.date.slice(0, 4)) + '<div class="pay-dim">' + esc(p.date.slice(11)) + '</div></td>' +
+        return '<tr><td style="white-space:nowrap">' + esc(p.date.slice(8, 10) + '.' + p.date.slice(5, 7) + '.' + p.date.slice(0, 4)) + ' <span class="pay-dim">' + esc(p.date.slice(11)) + '</span></td>' +
           '<td>' + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">' + esc(p.no) + '</a>' : esc(p.no)) + '</td>' +
-          '<td><span class="pay-badge ' + p.dir + '">' + (p.dir === 'in' ? 'IN' : 'OUT') + '</span><div class="pay-dim">' + esc(p.kind) + '</div></td>' +
           '<td><span class="pay-office' + officeCls(p.office) + '">' + esc(p.office) + '</span></td>' +
           '<td class="pay-cp">' + esc(p.counterparty) + '</td><td class="pay-note">' + note + '</td>' +
           '<td class="pay-dim" style="white-space:nowrap">' + esc(p.owner) + '</td>' +
           '<td class="r ' + (p.dir === 'in' ? 'pay-in' : 'pay-out') + '"><b>' + (p.dir === 'in' ? '+' : '−') + rub(p.amount) + '</b></td></tr>';
-      }).join('') : '<tr><td colspan="8" class="pay-dim" style="text-align:center;padding:22px">No payments match</td></tr>') +
-      '</tbody><tfoot><tr><td colspan="7">' + rows.length + ' payment' + (rows.length === 1 ? '' : 's') + ' · received <span class="pay-in">' + rub(tin) + '</span> · paid out <span class="pay-out">' + rub(tout) + '</span></td>' +
+      }).join('') : '<tr><td colspan="7" class="pay-dim" style="text-align:center;padding:22px">No payments match</td></tr>') +
+      '</tbody><tfoot><tr><td colspan="6">' + rows.length + ' payment' + (rows.length === 1 ? '' : 's') + ' · received <span class="pay-in">' + rub(tin) + '</span> · paid out <span class="pay-out">' + rub(tout) + '</span></td>' +
       '<td class="r">' + (tin - tout < 0 ? '−' : '') + rub(Math.abs(tin - tout)) + '</td></tr></tfoot></table>';
   }
   // Excel: every payment of the loaded period (not just the filtered view), plus office and day totals
