@@ -89,6 +89,7 @@
       .od-filter button { background:none; border:none; color:inherit; cursor:pointer; padding:0 4px; }
       .od-dl { padding:7px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg3); color:var(--text); font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
       .od-dl:hover { border-color:var(--accent); color:var(--accent); }
+      .od-dl:disabled { opacity:.55; cursor:wait; }
       .od-dl .fa-file-excel { color:#1d7a45; } .od-dl .fa-file-pdf { color:#d9473b; }
     </style>
 
@@ -171,6 +172,85 @@
         </a>
       </div>
     </div>
+
+    <% if (typeof canViewOutstandings !== 'undefined' && canViewOutstandings) { %>
+    <!-- PAYMENTS (received / paid out, by office and day) — filled in by the payments script below -->
+    <div class="card" id="paymentsCard" style="margin-bottom:20px">
+      <div class="card-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <i class="fas fa-money-bill-transfer"></i> Payments
+        <span id="payRangeLabel" style="font-size:11px;color:var(--text2);font-weight:400;text-transform:none;letter-spacing:normal"></span>
+      </div>
+      <div class="pay-periods" id="payPeriods">
+        <button type="button" data-p="today" class="on">Today</button>
+        <button type="button" data-p="yesterday">Yesterday</button>
+        <button type="button" data-p="week">Last 7 days</button>
+        <button type="button" data-p="month">This month</button>
+        <button type="button" data-p="lastmonth">Last month</button>
+        <select id="payMonth" aria-label="Month"><option value="">Month…</option></select>
+        <span class="pay-custom">
+          <input type="date" id="payFrom" aria-label="From"> – <input type="date" id="payTo" aria-label="To">
+          <button type="button" id="payApply" class="pay-apply">Apply</button>
+        </span>
+      </div>
+      <div id="payBody"><div style="padding:14px;color:var(--text2);font-size:13px"><i class="fas fa-spinner fa-spin"></i> Loading payments…</div></div>
+    </div>
+    <style>
+      .pay-periods { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+      .pay-periods > button, .pay-periods select { padding:6px 12px; border-radius:999px; border:1.5px solid var(--border); background:transparent; color:var(--text2); font-size:12px; font-weight:700; cursor:pointer; }
+      .pay-periods > button.on, .pay-periods select.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+      .pay-periods select option { color:var(--text); background:var(--bg2); }
+      .pay-custom { display:inline-flex; gap:6px; align-items:center; margin-left:auto; color:var(--text2); font-size:12px; }
+      .pay-custom input { padding:5px 8px; border-radius:8px; border:1px solid var(--border); background:var(--bg2); color:var(--text); font-size:12px; }
+      .pay-apply { padding:6px 12px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+      .pay-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin-bottom:14px; }
+      .pay-tile { background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:11px 14px; }
+      .pay-tile span { display:block; font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; font-weight:700; }
+      .pay-tile b { font-size:20px; } .pay-tile small { display:block; font-size:11.5px; color:var(--text2); margin-top:2px; }
+      .pay-in { color:var(--accent2); } .pay-out { color:var(--danger); }
+      .pay-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:14px; margin-bottom:14px; }
+      @media (max-width: 900px) { .pay-grid { grid-template-columns:1fr; } .pay-custom { margin-left:0; } }
+      .pay-sec { font-size:12px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:6px; }
+      .pay-tbl { width:100%; border-collapse:collapse; font-size:12.5px; }
+      .pay-tbl th { position:sticky; top:0; background:var(--bg2); font-size:10.5px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; padding:7px 9px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
+      .pay-tbl td { padding:7px 9px; border-bottom:1px solid rgba(217,119,87,.07); }
+      .pay-tbl .r { text-align:right; white-space:nowrap; }
+      .pay-tbl tfoot td { font-weight:700; border-top:2px solid var(--border); }
+      .pay-tbl tr.pick { cursor:pointer; } .pay-tbl tr.pick:hover td { background:rgba(217,119,87,.05); }
+      .pay-tbl tr.sel td { background:rgba(217,119,87,.1); }
+      .pay-box { border:1px solid var(--border); border-radius:10px; overflow:auto; }
+      .pay-days { max-height:230px; }
+      .pay-list { max-height:480px; }
+      .pay-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+      .pay-tab { padding:6px 13px; border-radius:999px; border:1.5px solid var(--border); background:transparent; color:var(--text2); font-size:12px; font-weight:700; cursor:pointer; }
+      .pay-tab.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+      .pay-tools select, .pay-search { padding:6px 9px; border-radius:8px; border:1px solid var(--border); background:var(--bg2); color:var(--text); font-size:12px; }
+      .pay-search { margin-left:auto; min-width:220px; }
+      .pay-dl { padding:6px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg3); color:var(--text); font-size:12px; font-weight:700; cursor:pointer; }
+      .pay-dl .fa-file-excel { color:#1d7a45; }
+      .pay-badge { font-size:10px; font-weight:800; padding:2px 7px; border-radius:7px; white-space:nowrap; }
+      .pay-badge.in { background:rgba(79,174,138,.15); color:var(--accent2); }
+      .pay-badge.out { background:rgba(229,72,77,.13); color:var(--danger); }
+      .pay-office { font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:7px; background:var(--bg3); color:var(--text2); white-space:nowrap; }
+      .pay-office.berlin { background:rgba(64,160,255,.13); color:#2f8de4; }
+      .pay-office.babylon { background:rgba(155,89,182,.15); color:#9b59b6; }
+      .pay-note { max-width:340px; white-space:normal; line-height:1.35; }
+      .pay-dim { color:var(--text2); font-size:11.5px; }
+      .pay-cp { font-weight:600; }
+      .pay-grid > div { min-width:0; }
+      #paymentsCard { min-width:0; overflow:hidden; }
+      @media (max-width: 600px) {
+        .pay-periods > button, .pay-periods select { padding:5px 10px; font-size:11.5px; }
+        .pay-custom { width:100%; } .pay-custom input { flex:1; min-width:0; }
+        .pay-tiles { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+        .pay-tile { padding:8px 9px; } .pay-tile span { font-size:9.5px; letter-spacing:.3px; }
+        .pay-tile b { font-size:13.5px; } .pay-tile small { font-size:10px; }
+        .pay-tbl { font-size:11.5px; } .pay-tbl th, .pay-tbl td { padding:6px 6px; } .pay-tbl th { font-size:9.5px; }
+        .pay-tbl .pay-dim { font-size:10.5px; }
+        .pay-search { margin-left:0; min-width:0; flex:1 1 100%; }
+        .pay-note { min-width:180px; }
+      }
+    </style>
+    <% } %>
 
     <!-- UPCOMING STOCK (open purchase orders) — filled in by loadUpcomingStock() -->
     <div class="card" id="upcomingCard" style="margin-bottom:20px">
@@ -335,8 +415,8 @@ function renderOverdue() {
     '<button type="button" class="od-tab' + (_odTab === 'customers' ? ' on' : '') + '" onclick="setOdTab(\'customers\')">By customer</button>' +
     (_odFilter !== 'all' ? '<span class="od-filter">' + odEsc(OD_FILTERS[_odFilter].label) + ' <button type="button" onclick="setOdFilter(\'all\')" title="Show all"><i class="fas fa-xmark"></i></button></span>' : '') +
     '<input id="odSearch" class="od-search" placeholder="Search customer, order or salesman…" value="' + odEsc(v.raw) + '" oninput="renderOverdue(); var i=document.getElementById(\'odSearch\'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);">' +
-    '<button type="button" class="od-dl" onclick="downloadOverdue(\'xlsx\')" title="Download as an Excel file"><i class="fas fa-file-excel"></i> Excel</button>' +
-    '<button type="button" class="od-dl" onclick="downloadOverdue(\'pdf\')" title="Download as a PDF"><i class="fas fa-file-pdf"></i> PDF</button></div>';
+    '<button type="button" class="od-dl" onclick="downloadOverdue(\'xlsx\')" title="Download everything (all orders and customers, latest data) as Excel"><i class="fas fa-file-excel"></i> Download Excel</button>' +
+    '<button type="button" class="od-dl" onclick="downloadOverdue(\'pdf\')" title="Download everything (all orders and customers, latest data) as PDF"><i class="fas fa-file-pdf"></i> Download PDF</button></div>';
   if (_odTab === 'customers') {
     html += '<div class="od-scroll"><table class="od-tbl"><thead><tr><th>Customer</th><th class="r">Orders</th><th>Oldest</th><th class="r">Outstanding</th></tr></thead><tbody>' +
       (v.customers.length ? v.customers.map(function (c) {
@@ -360,7 +440,7 @@ function renderOverdue() {
   document.getElementById('odBody').innerHTML = html;
 }
 
-// ── Downloads: what's on screen (filter, search and tab) as Excel or PDF ──
+// ── Downloads: always the complete, up-to-date list (not the on-screen filter) ──
 function odLoadScript(src) {
   return new Promise(function (resolve, reject) {
     if (document.querySelector('script[src="' + src + '"]')) return resolve();
@@ -368,40 +448,72 @@ function odLoadScript(src) {
     document.head.appendChild(s);
   });
 }
-function odFileBase() {
-  var f = _odFilter === 'all' ? '' : '-' + OD_FILTERS[_odFilter].label.replace(/[^A-Za-z0-9]+/g, '-').replace(/-+$/, '');
-  return 'overdue-payments-' + _overdue.today + f.toLowerCase() + (_odTab === 'customers' ? '-by-customer' : '');
-}
-function odTableData() {
-  var v = odView();
-  if (_odTab === 'customers') return {
-    head: ['Customer', 'Orders', 'Oldest (days late)', 'Outstanding ₽'],
-    body: v.customers.map(function (c) { return [c.customer, c.orders, c.maxDaysLate, Math.round(c.outstanding)]; }),
-    foot: ['Total', v.rows.length, '', Math.round(v.total)], money: [3],
-  };
+// Everything as tables: summary, every order (overdue + due today), every customer.
+function odReport(d) {
+  var T = d.totals, rows = d.overdue.concat(d.dueToday), cmap = {};
+  rows.forEach(function (r) {
+    var c = (cmap[r.customer] = cmap[r.customer] || { customer: r.customer, orders: 0, overdue: 0, dueToday: 0, outstanding: 0, maxDaysLate: 0 });
+    c.orders++; c.outstanding += r.outstanding; c.maxDaysLate = Math.max(c.maxDaysLate, r.daysLate);
+    if (r.daysLate > 0) c.overdue += r.outstanding; else c.dueToday += r.outstanding;
+  });
+  var customers = Object.keys(cmap).map(function (k) { return cmap[k]; }).sort(function (a, b) { return b.outstanding - a.outstanding; });
+  var R = Math.round;
   return {
-    head: ['Order', 'Customer', 'Salesman', 'Ordered', 'Shipped', 'Payment due', 'Days late', 'Order total ₽', 'Paid ₽', 'Returned ₽', 'Outstanding ₽'],
-    body: v.rows.map(function (r) {
-      return [r.order, r.customer, r.salesman, r.ordered, r.shipped || 'Not shipped', r.due, r.daysLate > 0 ? r.daysLate : 'Due today',
-              Math.round(r.total), Math.round(r.paid), Math.round(r.returned), Math.round(r.outstanding)];
-    }),
-    foot: ['Total', '', '', '', '', '', '', '', '', '', Math.round(v.total)], money: [7, 8, 9, 10],
+    title: 'Overdue Payments — ' + odDay(d.today),
+    summary: {
+      head: ['', 'Orders', 'Amount ₽'],
+      body: [['Overdue', T.orders, R(T.outstanding)]]
+        .concat(d.buckets.map(function (b) { return ['  ' + b.label, b.orders, R(b.amount)]; }))
+        .concat([['Due today (not late yet)', T.dueTodayOrders, R(T.dueTodayAmount)],
+                 ['Total incl. due today', T.orders + T.dueTodayOrders, R(T.outstanding + T.dueTodayAmount)]]),
+      money: [2],
+    },
+    orders: {
+      head: ['Order', 'Customer', 'Salesman', 'Ordered', 'Shipped', 'Payment due', 'Days late', 'Order total ₽', 'Paid ₽', 'Returned ₽', 'Outstanding ₽'],
+      body: rows.map(function (r) {
+        return [r.order, r.customer, r.salesman, r.ordered, r.shipped || 'Not shipped', r.due, r.daysLate > 0 ? r.daysLate : 'Due today',
+                R(r.total), R(r.paid), R(r.returned), R(r.outstanding)];
+      }),
+      foot: ['Total', '', '', '', '', '', '', '', '', '', R(rows.reduce(function (a, r) { return a + r.outstanding; }, 0))],
+      money: [7, 8, 9, 10], right: [6],
+    },
+    customers: {
+      head: ['Customer', 'Orders', 'Oldest (days late)', 'Overdue ₽', 'Due today ₽', 'Outstanding ₽'],
+      body: customers.map(function (c) { return [c.customer, c.orders, c.maxDaysLate > 0 ? c.maxDaysLate : 'Due today', R(c.overdue), R(c.dueToday), R(c.outstanding)]; }),
+      foot: ['Total', rows.length, '', R(T.outstanding), R(T.dueTodayAmount), R(T.outstanding + T.dueTodayAmount)],
+      money: [3, 4, 5], right: [1, 2],
+    },
   };
 }
 function downloadOverdue(kind) {
-  if (!_overdue) return;
-  var t = odTableData(), name = odFileBase();
-  var title = 'Overdue Payments — ' + odDay(_overdue.today) + (_odFilter === 'all' ? '' : ' — ' + OD_FILTERS[_odFilter].label);
-  if (kind === 'xlsx') {
-    odLoadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').then(function () {
-      var ws = XLSX.utils.aoa_to_sheet([[title], [], t.head].concat(t.body, [t.foot]));
-      ws['!cols'] = t.head.map(function (h, i) { return { wch: Math.max(10, h.length + 2, i === 1 ? 26 : 0) }; });
-      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Overdue');
-      XLSX.writeFile(wb, name + '.xlsx');
-    }).catch(function (e) { alert('Could not create the Excel file: ' + e.message); });
-    return;
-  }
-  // PDF: jsPDF's built-in fonts have no Cyrillic (or ₽), so embed DejaVu Sans
+  var btns = document.querySelectorAll('.od-dl');
+  btns.forEach(function (b) { b.disabled = true; });
+  var done = function () { btns.forEach(function (b) { b.disabled = false; }); };
+  // Always reload first, so the file has the latest data
+  fetch('/api/overdue-payments').then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.ok) throw new Error(d.error || 'Could not load');
+    _overdue = d;
+    var rep = odReport(d), name = 'overdue-payments-' + d.today;
+    if (kind === 'xlsx') return odExcel(rep, name);
+    return odPdf(rep, name);
+  }).then(done).catch(function (e) { done(); alert('Could not create the file: ' + e.message); });
+}
+function odExcel(rep, name) {
+  return odLoadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').then(function () {
+    var wb = XLSX.utils.book_new();
+    var sheet = function (title, t, widths) {
+      var ws = XLSX.utils.aoa_to_sheet([[rep.title], [], t.head].concat(t.body, t.foot ? [t.foot] : []));
+      ws['!cols'] = widths.map(function (w) { return { wch: w }; });
+      XLSX.utils.book_append_sheet(wb, ws, title);
+    };
+    sheet('Summary', rep.summary, [28, 10, 16]);
+    sheet('All orders', rep.orders, [9, 28, 16, 12, 12, 12, 10, 14, 12, 12, 15]);
+    sheet('By customer', rep.customers, [30, 9, 17, 15, 15, 15]);
+    XLSX.writeFile(wb, name + '.xlsx');
+  });
+}
+function odPdf(rep, name) {
+  // jsPDF's built-in fonts have no Cyrillic (or ₽), so embed DejaVu Sans
   var base = 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/';
   var font = function (f) {
     return fetch(base + f).then(function (r) { if (!r.ok) throw new Error('font download failed'); return r.arrayBuffer(); }).then(function (buf) {
@@ -410,26 +522,180 @@ function downloadOverdue(kind) {
       return btoa(bin);
     });
   };
-  odLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')
+  return odLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')
     .then(function () { return odLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'); })
     .then(function () { return Promise.all([font('DejaVuSans.ttf'), font('DejaVuSans-Bold.ttf')]); })
     .then(function (fonts) {
-      var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: _odTab === 'customers' ? 'portrait' : 'landscape' });
+      var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
       doc.addFileToVFS('DejaVuSans.ttf', fonts[0]); doc.addFont('DejaVuSans.ttf', 'DejaVu', 'normal');
       doc.addFileToVFS('DejaVuSans-Bold.ttf', fonts[1]); doc.addFont('DejaVuSans-Bold.ttf', 'DejaVu', 'bold');
-      doc.setFont('DejaVu', 'bold'); doc.setFontSize(14); doc.text(title, 36, 40);
-      var money = function (row) { return row.map(function (c, i) { return t.money.indexOf(i) >= 0 && typeof c === 'number' ? c.toLocaleString('en-US') : c; }); };
-      var right = {}; t.money.concat(_odTab === 'customers' ? [1, 2] : [6]).forEach(function (i) { right[i] = { halign: 'right' }; });
-      doc.autoTable({
-        startY: 54, margin: { left: 36, right: 36 }, theme: 'grid',
-        head: [t.head], body: t.body.map(money), foot: [money(t.foot)], showFoot: 'lastPage',
-        styles: { font: 'DejaVu', fontSize: 8, cellPadding: 3.5 }, columnStyles: right,
-        headStyles: { font: 'DejaVu', fontStyle: 'bold', fillColor: [60, 60, 70], textColor: 255 },
-        footStyles: { font: 'DejaVu', fontStyle: 'bold', fillColor: [238, 238, 242], textColor: 20 },
-      });
+      var M = 36, y = 40;
+      var fmtRow = function (t, row) { return row.map(function (c, i) { return t.money.indexOf(i) >= 0 && typeof c === 'number' ? c.toLocaleString('en-US') : c; }); };
+      var table = function (heading, t, width) {
+        if (y > doc.internal.pageSize.getHeight() - 90) { doc.addPage(); y = 40; }
+        doc.setFont('DejaVu', 'bold'); doc.setFontSize(11.5); doc.text(heading, M, y);
+        var right = {}; t.money.concat(t.right || [1]).forEach(function (i) { right[i] = { halign: 'right' }; });
+        doc.autoTable({
+          startY: y + 8, margin: { left: M, right: M }, tableWidth: width || 'auto', theme: 'grid',
+          head: [t.head], body: t.body.map(function (r) { return fmtRow(t, r); }), foot: t.foot ? [fmtRow(t, t.foot)] : undefined, showFoot: 'lastPage',
+          styles: { font: 'DejaVu', fontSize: 8, cellPadding: 3.5 }, columnStyles: right,
+          headStyles: { font: 'DejaVu', fontStyle: 'bold', fillColor: [60, 60, 70], textColor: 255 },
+          footStyles: { font: 'DejaVu', fontStyle: 'bold', fillColor: [238, 238, 242], textColor: 20 },
+        });
+        y = doc.lastAutoTable.finalY + 26;
+      };
+      doc.setFont('DejaVu', 'bold'); doc.setFontSize(15); doc.text(rep.title, M, y); y += 26;
+      table('Summary', rep.summary, 360);
+      table('All orders (oldest first)', rep.orders);
+      table('By customer', rep.customers, 560);
       doc.save(name + '.pdf');
-    }).catch(function (e) { alert('Could not create the PDF: ' + e.message); });
+    });
 }
+
+// ── Payments card (received / paid out) ─────────────────────
+(function () {
+  if (!document.getElementById('paymentsCard')) return;
+  var state = { data: null, from: '', to: '', period: 'today', dir: 'all', office: '', q: '' };
+  var M = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function esc(s) { var E = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }; return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return E[c]; }); }
+  function rub(n) { return '₽' + Math.round(n || 0).toLocaleString('en-US'); }
+  function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function dayLabel(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
+  // "Today" in Moscow time, like MoySklad
+  function moscowToday() { return new Date(Date.now() + (new Date().getTimezoneOffset() + 180) * 60000); }
+  function range(p) {
+    var t = moscowToday(), y = t.getFullYear(), m = t.getMonth();
+    if (p === 'today') return [iso(t), iso(t)];
+    if (p === 'yesterday') { var d = new Date(y, m, t.getDate() - 1); return [iso(d), iso(d)]; }
+    if (p === 'week') return [iso(new Date(y, m, t.getDate() - 6)), iso(t)];
+    if (p === 'month') return [iso(new Date(y, m, 1)), iso(t)];
+    if (p === 'lastmonth') return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
+    if (/^\d{4}-\d{2}$/.test(p)) { var a = p.split('-'); return [p + '-01', iso(new Date(+a[0], +a[1], 0))]; }
+  }
+  // Month picker: the last 18 months
+  var sel = document.getElementById('payMonth'), now = moscowToday();
+  for (var i = 0; i < 18; i++) {
+    var d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = iso(d).slice(0, 7);
+    sel.insertAdjacentHTML('beforeend', '<option value="' + k + '">' + M[d.getMonth()] + ' ' + d.getFullYear() + '</option>');
+  }
+  function markPeriod() {
+    document.querySelectorAll('#payPeriods > button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === state.period); });
+    sel.classList.toggle('on', /^\d{4}-\d{2}$/.test(state.period));
+    if (!/^\d{4}-\d{2}$/.test(state.period)) sel.value = '';
+  }
+  function load(from, to, period) {
+    state.from = from; state.to = to; state.period = period;
+    document.getElementById('payFrom').value = from; document.getElementById('payTo').value = to;
+    markPeriod();
+    document.getElementById('payRangeLabel').textContent = '· ' + (from === to ? dayLabel(from) : dayLabel(from) + ' – ' + dayLabel(to));
+    document.getElementById('payBody').innerHTML = '<div style="padding:14px;color:var(--text2);font-size:13px"><i class="fas fa-spinner fa-spin"></i> Loading payments…</div>';
+    fetch('/api/payments?from=' + from + '&to=' + to).then(function (r) { return r.json(); }).then(function (d) {
+      if (state.from !== from || state.to !== to) return;
+      if (!d.ok) throw new Error(d.error || 'Could not load');
+      state.data = d; render();
+    }).catch(function (e) {
+      document.getElementById('payBody').innerHTML = '<div style="padding:14px;color:var(--danger);font-size:13px">Could not load payments: ' + esc(e.message) + '</div>';
+    });
+  }
+  document.querySelectorAll('#payPeriods > button').forEach(function (b) {
+    b.addEventListener('click', function () { var r = range(b.dataset.p); load(r[0], r[1], b.dataset.p); });
+  });
+  sel.addEventListener('change', function () { if (sel.value) { var r = range(sel.value); load(r[0], r[1], sel.value); } });
+  document.getElementById('payApply').addEventListener('click', function () {
+    var f = document.getElementById('payFrom').value, t = document.getElementById('payTo').value;
+    if (!f || !t) return alert('Pick both dates');
+    if (f > t) { var x = f; f = t; t = x; }
+    load(f, t, 'custom');
+  });
+
+  function officeCls(o) { return /berlin/i.test(o) ? ' berlin' : /babylon/i.test(o) ? ' babylon' : ''; }
+  function visible() {
+    var q = state.q.toLowerCase().trim();
+    return state.data.payments.filter(function (p) {
+      return (state.dir === 'all' || p.dir === state.dir) && (!state.office || p.office === state.office) &&
+        (!q || (p.counterparty + ' ' + p.no + ' ' + p.comment + ' ' + p.purpose + ' ' + (p.expenseItem || '') + ' ' + p.owner).toLowerCase().indexOf(q) >= 0);
+    });
+  }
+  window.payFilter = function (k, v) { state[k] = state[k] === v && k === 'office' ? '' : v; render(); };
+  window.paySearch = function (el) { state.q = el.value; renderList(); };
+
+  function render() {
+    var d = state.data, T = d.totals;
+    var html = '<div class="pay-tiles">' +
+      '<div class="pay-tile"><span>Received</span><b class="pay-in">' + rub(T.in) + '</b><small>' + T.inCount + ' incoming payment' + (T.inCount === 1 ? '' : 's') + '</small></div>' +
+      '<div class="pay-tile"><span>Paid out</span><b class="pay-out">' + rub(T.out) + '</b><small>' + T.outCount + ' outgoing payment' + (T.outCount === 1 ? '' : 's') + '</small></div>' +
+      '<div class="pay-tile"><span>Net</span><b class="' + (T.net >= 0 ? 'pay-in' : 'pay-out') + '">' + (T.net < 0 ? '−' : '') + rub(Math.abs(T.net)) + '</b><small>received − paid out</small></div></div>';
+    html += '<div class="pay-grid"><div><div class="pay-sec">By office</div><div class="pay-box"><table class="pay-tbl"><thead><tr><th>Office</th><th class="r">Received</th><th class="r">Paid out</th><th class="r">Net</th></tr></thead><tbody>' +
+      d.offices.map(function (o) {
+        return '<tr class="pick' + (state.office === o.office ? ' sel' : '') + '" onclick="payFilter(\'office\', this.dataset.o)" data-o="' + esc(o.office) + '" title="Show only ' + esc(o.office) + '">' +
+          '<td><span class="pay-office' + officeCls(o.office) + '">' + esc(o.office) + '</span></td>' +
+          '<td class="r pay-in">' + rub(o.in) + '<div class="pay-dim">' + o.inCount + ' payments</div></td>' +
+          '<td class="r pay-out">' + rub(o.out) + '<div class="pay-dim">' + o.outCount + ' payments</div></td>' +
+          '<td class="r"><b>' + (o.net < 0 ? '−' : '') + rub(Math.abs(o.net)) + '</b></td></tr>';
+      }).join('') +
+      '</tbody><tfoot><tr><td>Total</td><td class="r pay-in">' + rub(T.in) + '</td><td class="r pay-out">' + rub(T.out) + '</td><td class="r">' + (T.net < 0 ? '−' : '') + rub(Math.abs(T.net)) + '</td></tr></tfoot></table></div></div>';
+    html += '<div><div class="pay-sec">Day by day</div><div class="pay-box pay-days"><table class="pay-tbl"><thead><tr><th>Day</th><th class="r">Received</th><th class="r">Paid out</th><th class="r">Net</th></tr></thead><tbody>' +
+      (d.days.length ? d.days.map(function (x) {
+        return '<tr><td>' + esc(dayLabel(x.date)) + '</td><td class="r pay-in">' + rub(x.in) + '</td><td class="r pay-out">' + (x.out ? rub(x.out) : '<span class="pay-dim">—</span>') + '</td><td class="r"><b>' + (x.net < 0 ? '−' : '') + rub(Math.abs(x.net)) + '</b></td></tr>';
+      }).join('') : '<tr><td colspan="4" class="pay-dim" style="text-align:center;padding:18px">No payments in this period</td></tr>') +
+      '</tbody></table></div></div></div>';
+    html += '<div class="pay-tools">' +
+      ['all', 'in', 'out'].map(function (k) {
+        return '<button type="button" class="pay-tab' + (state.dir === k ? ' on' : '') + '" onclick="payFilter(\'dir\', \'' + k + '\')">' + (k === 'all' ? 'All' : k === 'in' ? 'Incoming' : 'Outgoing') + '</button>';
+      }).join('') +
+      '<select onchange="payFilter(\'office\', this.value)" aria-label="Office"><option value="">All offices</option>' +
+      d.offices.map(function (o) { return '<option' + (state.office === o.office ? ' selected' : '') + '>' + esc(o.office) + '</option>'; }).join('') + '</select>' +
+      '<input class="pay-search" placeholder="Search counterparty, comment, owner, no.…" value="' + esc(state.q) + '" oninput="paySearch(this)">' +
+      '<button type="button" class="pay-dl" onclick="payDownload()" title="Download every payment of this period as Excel"><i class="fas fa-file-excel"></i> Download Excel</button></div>' +
+      '<div class="pay-box pay-list" id="payList"></div>';
+    document.getElementById('payBody').innerHTML = html;
+    renderList();
+  }
+  function renderList() {
+    var rows = visible(), tin = 0, tout = 0;
+    rows.forEach(function (p) { if (p.dir === 'in') tin += p.amount; else tout += p.amount; });
+    document.getElementById('payList').innerHTML = '<table class="pay-tbl"><thead><tr><th>Date</th><th>No.</th><th></th><th>Office</th><th>Counterparty</th><th>Comment / purpose</th><th>Owner</th><th class="r">Amount</th></tr></thead><tbody>' +
+      (rows.length ? rows.map(function (p) {
+        var note = [p.comment, p.purpose].filter(Boolean).map(esc).join('<br>') || '<span class="pay-dim">—</span>';
+        if (p.expenseItem) note += '<div class="pay-dim">Expense: ' + esc(p.expenseItem) + '</div>';
+        return '<tr><td style="white-space:nowrap">' + esc(p.date.slice(8, 10) + '.' + p.date.slice(5, 7) + '.' + p.date.slice(0, 4)) + '<div class="pay-dim">' + esc(p.date.slice(11)) + '</div></td>' +
+          '<td>' + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">' + esc(p.no) + '</a>' : esc(p.no)) + '</td>' +
+          '<td><span class="pay-badge ' + p.dir + '">' + (p.dir === 'in' ? 'IN' : 'OUT') + '</span><div class="pay-dim">' + esc(p.kind) + '</div></td>' +
+          '<td><span class="pay-office' + officeCls(p.office) + '">' + esc(p.office) + '</span></td>' +
+          '<td class="pay-cp">' + esc(p.counterparty) + '</td><td class="pay-note">' + note + '</td>' +
+          '<td class="pay-dim" style="white-space:nowrap">' + esc(p.owner) + '</td>' +
+          '<td class="r ' + (p.dir === 'in' ? 'pay-in' : 'pay-out') + '"><b>' + (p.dir === 'in' ? '+' : '−') + rub(p.amount) + '</b></td></tr>';
+      }).join('') : '<tr><td colspan="8" class="pay-dim" style="text-align:center;padding:22px">No payments match</td></tr>') +
+      '</tbody><tfoot><tr><td colspan="7">' + rows.length + ' payment' + (rows.length === 1 ? '' : 's') + ' · received <span class="pay-in">' + rub(tin) + '</span> · paid out <span class="pay-out">' + rub(tout) + '</span></td>' +
+      '<td class="r">' + (tin - tout < 0 ? '−' : '') + rub(Math.abs(tin - tout)) + '</td></tr></tfoot></table>';
+  }
+  // Excel: every payment of the loaded period (not just the filtered view), plus office and day totals
+  window.payDownload = function () {
+    var d = state.data; if (!d) return;
+    var src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    var ready = window.XLSX ? Promise.resolve() : new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('Could not load Excel library')); }; document.head.appendChild(s);
+    });
+    ready.then(function () {
+      var title = 'Payments ' + d.from + (d.to !== d.from ? ' to ' + d.to : '');
+      var R = Math.round, wb = XLSX.utils.book_new();
+      var sheet = function (name, head, body, foot, widths) {
+        var ws = XLSX.utils.aoa_to_sheet([[title], [], head].concat(body, foot ? [foot] : []));
+        ws['!cols'] = widths.map(function (w) { return { wch: w }; }); XLSX.utils.book_append_sheet(wb, ws, name);
+      };
+      sheet('Payments', ['Date', 'Time', 'No.', 'Direction', 'Type', 'Office', 'Counterparty', 'Amount ₽', 'Comment', 'Purpose', 'Expense item', 'Owner'],
+        d.payments.map(function (p) { return [p.date.slice(0, 10), p.date.slice(11), p.no, p.dir === 'in' ? 'Incoming' : 'Outgoing', p.kind, p.office, p.counterparty, p.dir === 'in' ? R(p.amount * 100) / 100 : -R(p.amount * 100) / 100, p.comment, p.purpose, p.expenseItem || '', p.owner]; }),
+        ['Net', '', '', '', '', '', '', R(d.totals.net * 100) / 100], [11, 7, 8, 10, 6, 15, 28, 14, 30, 40, 18, 14]);
+      sheet('By office', ['Office', 'Received ₽', 'Incoming payments', 'Paid out ₽', 'Outgoing payments', 'Net ₽'],
+        d.offices.map(function (o) { return [o.office, R(o.in), o.inCount, R(o.out), o.outCount, R(o.net)]; }),
+        ['Total', R(d.totals.in), d.totals.inCount, R(d.totals.out), d.totals.outCount, R(d.totals.net)], [18, 14, 10, 14, 10, 14]);
+      sheet('By day', ['Day', 'Received ₽', 'Paid out ₽', 'Net ₽'],
+        d.days.map(function (x) { return [x.date, R(x.in), R(x.out), R(x.net)]; }), null, [12, 14, 14, 14]);
+      XLSX.writeFile(wb, 'payments-' + d.from + (d.to !== d.from ? '_' + d.to : '') + '.xlsx');
+    }).catch(function (e) { alert(e.message); });
+  };
+  var r = range('today'); load(r[0], r[1], 'today');
+})();
 
 // ── Upcoming stock (open purchase orders) ──────────────────
 (function loadUpcomingStock() {

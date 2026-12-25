@@ -1676,6 +1676,14 @@ app.get('/api/upcoming-stock', async (req, res) => {
   catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
+// Payments card on the Dashboard: received / paid out in a date range, by
+// office and day (db/payments.js). Same access as Outstandings.
+const { getPayments } = require('./db/payments');
+app.get('/api/payments', requireFullAccess, async (req, res) => {
+  try { res.json({ ok: true, ...(await getPayments(String(req.query.from || ''), String(req.query.to || ''))) }); }
+  catch (e) { res.status(/valid date|400 days/.test(e.message) ? 400 : 500).json({ ok: false, error: e.message }); }
+});
+
 // Overdue payments for the Dashboard: sales orders past their planned payment
 // date ("План. дата оплаты") and not fully paid (db/overdue.js). Loaded by the
 // page after it renders.
